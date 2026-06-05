@@ -6,5 +6,6 @@ public enum HeroType {
     ASSASSIN,
     MAGE,
     MARKSMAN,
-    SUPPORT
+    SUPPORT,
+    ALL_ROUNDER
 }

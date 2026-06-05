@@ -6,5 +6,6 @@ public enum EquipmentType {
     DEFENSE,
     MOVEMENT,
     JUNGLE,
-    SUPPORT
+    SUPPORT,
+    ROAMING
 }

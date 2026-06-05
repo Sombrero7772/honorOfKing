@@ -3,5 +3,6 @@ package com.hok.model;
 public enum MatchResult {
     WIN,
     LOSS,
-    DRAW
+    DRAW,
+    CANCELLED
 }
