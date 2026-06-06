@@ -35,9 +35,9 @@ public final class DataInitializer {
 
     private static void addAdmins(GameDataManager dataManager) {
         dataManager.addAdmin("A001",
-                new Admin("A001", "admin", "admin123", "System Admin", "SUPER"));
+                new Admin("A001", "admin", PasswordHasher.hash("admin123"), "System Admin", "SUPER"));
         dataManager.addAdmin("A002",
-                new Admin("A002", "operator", "operator123", "Data Operator", "NORMAL"));
+                new Admin("A002", "operator", PasswordHasher.hash("operator123"), "Data Operator", "NORMAL"));
     }
 
     private static void addEquipment(GameDataManager dataManager) {
@@ -129,7 +129,7 @@ public final class DataInitializer {
     private static Player player(String playerId, String username, String displayName,
                                  String teamId, int level, int totalMatches, int wins,
                                  int losses, List<String> heroIds, List<String> equipmentIds) {
-        return new Player(playerId, username, "player123", displayName, playerId, teamId,
+        return new Player(playerId, username, PasswordHasher.hash("player123"), displayName, playerId, teamId,
                 level, totalMatches, wins, losses, rate(wins, totalMatches), heroIds, equipmentIds);
     }
 
