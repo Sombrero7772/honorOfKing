@@ -1,5 +1,7 @@
 package com.hok.model;
 
+import com.hok.util.TextSupport;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -96,5 +98,10 @@ public class Hero implements Searchable {
         } else {
             this.compatibleEquipmentIds = new ArrayList<>(compatibleEquipmentIds);
         }
+    }
+
+    @Override
+    public boolean matches(String keyword) {
+        return TextSupport.matchesAny(keyword, heroId, name);
     }
 }

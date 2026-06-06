@@ -1,5 +1,7 @@
 package com.hok.model;
 
+import com.hok.util.TextSupport;
+
 public class Equipment implements Searchable {
     private String equipmentId;
     private String name;
@@ -98,5 +100,10 @@ public class Equipment implements Searchable {
 
     public void setUsageCount(int usageCount) {
         this.usageCount = usageCount;
+    }
+
+    @Override
+    public boolean matches(String keyword) {
+        return TextSupport.matchesAny(keyword, equipmentId, name);
     }
 }
