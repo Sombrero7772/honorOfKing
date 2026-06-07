@@ -11,7 +11,9 @@ public final class MainMenuTest {
 
     public static void main(String[] args) {
         testPlayerMenuFlow();
+        testPlayerProfileUpdate();
         testAdminMenuFlow();
+        testAdminDataManagement();
         testFailedLogin();
         System.out.println("MainMenuTest passed");
     }
@@ -63,6 +65,54 @@ public final class MainMenuTest {
                 "admin login should open the administrator menu");
         check(!output.contains("5. View my profile"),
                 "the administrator menu should not show player-only options");
+    }
+
+    private static void testPlayerProfileUpdate() {
+        String commands = String.join("\n",
+                "1",
+                "player01",
+                "player123",
+                "6",
+                "Updated SkyBlade",
+                "",
+                "5",
+                "",
+                "0",
+                "0") + "\n";
+
+        String output = run(commands);
+        check(output.contains("Display name updated."),
+                "player should receive confirmation after updating their profile");
+        check(output.contains("P001 | Updated SkyBlade"),
+                "updated display name should appear in the profile");
+    }
+
+    private static void testAdminDataManagement() {
+        String commands = String.join("\n",
+                "1",
+                "admin",
+                "admin123",
+                "8",
+                "1",
+                "E900",
+                "Test Blade",
+                "1",
+                "10",
+                "0",
+                "0",
+                "0",
+                "0",
+                "0",
+                "",
+                "0",
+                "0",
+                "0") + "\n";
+
+        String output = run(commands);
+        check(output.contains("=== Equipment Management ==="),
+                "administrator should see equipment management");
+        check(output.contains("Equipment created."),
+                "administrator should create equipment through the menu");
     }
 
     private static String run(String commands) {

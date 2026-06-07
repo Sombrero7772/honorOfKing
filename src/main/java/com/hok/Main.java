@@ -1,10 +1,14 @@
 package com.hok;
 
+import com.hok.model.Equipment;
+import com.hok.model.EquipmentType;
 import com.hok.model.Hero;
+import com.hok.model.HeroType;
 import com.hok.model.Person;
 import com.hok.model.Player;
 import com.hok.model.Role;
 import com.hok.model.Team;
+import com.hok.service.AccessControlService;
 import com.hok.service.AuthenticationService;
 import com.hok.service.GameDataManager;
 import com.hok.service.RankingService;
@@ -12,23 +16,29 @@ import com.hok.service.RankingService.RankedPlayer;
 import com.hok.service.SearchService;
 import com.hok.util.DataInitializer;
 import com.hok.util.InputHelper;
+import com.hok.util.PasswordHasher;
 
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 public final class Main {
     private final InputHelper input;
     private final PrintStream output;
+    private final GameDataManager dataManager;
+    private final AccessControlService accessControlService;
     private final AuthenticationService authenticationService;
     private final SearchService searchService;
     private final RankingService rankingService;
 
     private Main(InputStream inputStream, PrintStream output) {
-        GameDataManager dataManager = DataInitializer.createDefaultData();
+        dataManager = DataInitializer.createDefaultData();
         this.input = new InputHelper(inputStream, output);
         this.output = output;
+        accessControlService = new AccessControlService(dataManager);
         authenticationService = new AuthenticationService(dataManager);
         searchService = new SearchService(dataManager);
         rankingService = new RankingService(dataManager);
@@ -82,28 +92,51 @@ public final class Main {
 
     private void showUserMenu(Person user) {
         if (user.getRole() == Role.ADMIN) {
-            showAdminMenu();
+            showAdminMenu(user);
         } else {
             showPlayerMenu((Player) user);
         }
     }
 
-    private void showAdminMenu() {
+    private void showAdminMenu(Person admin) {
         while (true) {
-            printCommonMenu("Administrator Menu", false);
-            Integer choice = input.readIntInRange("Select: ", 0, 4);
+            output.println();
+            output.println("=== Administrator Menu ===");
+            printCommonOptions();
+            output.println("5. Manage players");
+            output.println("6. Manage teams");
+            output.println("7. Manage heroes");
+            output.println("8. Manage equipment");
+            output.println("0. Logout");
+            Integer choice = input.readIntInRange("Select: ", 0, 8);
             if (choice == null || choice == 0) {
                 output.println("Logged out.");
                 return;
             }
-            handleCommonChoice(choice);
+            if (choice <= 4) {
+                handleCommonChoice(choice);
+            } else if (choice == 5) {
+                showPlayerManagementMenu(admin);
+            } else if (choice == 6) {
+                showTeamManagementMenu(admin);
+            } else if (choice == 7) {
+                showHeroManagementMenu(admin);
+            } else {
+                showEquipmentManagementMenu(admin);
+            }
         }
     }
 
     private void showPlayerMenu(Player currentPlayer) {
         while (true) {
-            printCommonMenu("Player Menu", true);
-            Integer choice = input.readIntInRange("Select: ", 0, 5);
+            output.println();
+            output.println("=== Player Menu ===");
+            printCommonOptions();
+            output.println("5. View my profile");
+            output.println("6. Change display name");
+            output.println("7. Change password");
+            output.println("0. Logout");
+            Integer choice = input.readIntInRange("Select: ", 0, 7);
             if (choice == null || choice == 0) {
                 output.println("Logged out.");
                 return;
@@ -111,23 +144,21 @@ public final class Main {
             if (choice == 5) {
                 printPlayer(currentPlayer);
                 input.pause();
+            } else if (choice == 6) {
+                changeDisplayName(currentPlayer);
+            } else if (choice == 7) {
+                changePassword(currentPlayer);
             } else {
                 handleCommonChoice(choice);
             }
         }
     }
 
-    private void printCommonMenu(String title, boolean includeProfile) {
-        output.println();
-        output.println("=== " + title + " ===");
+    private void printCommonOptions() {
         output.println("1. Search players");
         output.println("2. Search teams");
         output.println("3. Search heroes");
         output.println("4. Player leaderboard");
-        if (includeProfile) {
-            output.println("5. View my profile");
-        }
-        output.println("0. Logout");
     }
 
     private void handleCommonChoice(int choice) {
@@ -147,6 +178,353 @@ public final class Main {
             default:
                 throw new IllegalArgumentException("unsupported menu choice: " + choice);
         }
+    }
+
+    private void showPlayerManagementMenu(Person admin) {
+        while (true) {
+            printManagementMenu("Player Management");
+            Integer choice = input.readIntInRange("Select: ", 0, 3);
+            if (choice == null || choice == 0) {
+                return;
+            }
+            if (choice == 1) {
+                runAction(() -> createPlayer(admin));
+            } else if (choice == 2) {
+                runAction(() -> updatePlayer(admin));
+            } else {
+                runAction(() -> deletePlayer(admin));
+            }
+        }
+    }
+
+    private void showTeamManagementMenu(Person admin) {
+        while (true) {
+            printManagementMenu("Team Management");
+            Integer choice = input.readIntInRange("Select: ", 0, 3);
+            if (choice == null || choice == 0) {
+                return;
+            }
+            if (choice == 1) {
+                runAction(() -> createTeam(admin));
+            } else if (choice == 2) {
+                runAction(() -> updateTeam(admin));
+            } else {
+                runAction(() -> deleteTeam(admin));
+            }
+        }
+    }
+
+    private void showHeroManagementMenu(Person admin) {
+        while (true) {
+            printManagementMenu("Hero Management");
+            Integer choice = input.readIntInRange("Select: ", 0, 3);
+            if (choice == null || choice == 0) {
+                return;
+            }
+            if (choice == 1) {
+                runAction(() -> createHero(admin));
+            } else if (choice == 2) {
+                runAction(() -> updateHero(admin));
+            } else {
+                runAction(() -> deleteHero(admin));
+            }
+        }
+    }
+
+    private void showEquipmentManagementMenu(Person admin) {
+        while (true) {
+            printManagementMenu("Equipment Management");
+            Integer choice = input.readIntInRange("Select: ", 0, 3);
+            if (choice == null || choice == 0) {
+                return;
+            }
+            if (choice == 1) {
+                runAction(() -> createEquipment(admin));
+            } else if (choice == 2) {
+                runAction(() -> updateEquipment(admin));
+            } else {
+                runAction(() -> deleteEquipment(admin));
+            }
+        }
+    }
+
+    private void printManagementMenu(String title) {
+        output.println();
+        output.println("=== " + title + " ===");
+        output.println("1. Create");
+        output.println("2. Update");
+        output.println("3. Delete");
+        output.println("0. Back");
+    }
+
+    private void createPlayer(Person admin) {
+        String playerId = required("Player ID: ");
+        String username = required("Username: ");
+        String password = required("Password: ");
+        String displayName = required("Display name: ");
+        String teamId = optional("Team ID (blank for none): ");
+        int level = requiredInt("Level: ", 0, Integer.MAX_VALUE);
+        int totalMatches = requiredInt("Total matches: ", 0, Integer.MAX_VALUE);
+        int wins = requiredInt("Wins: ", 0, Integer.MAX_VALUE);
+        int losses = requiredInt("Losses: ", 0, Integer.MAX_VALUE);
+        List<String> heroIds = csv("Owned hero IDs (comma separated): ");
+        List<String> equipmentIds = csv("Equipment IDs (comma separated): ");
+
+        Player player = new Player(playerId, username, PasswordHasher.hash(password),
+                displayName, playerId, teamId, level, totalMatches, wins, losses,
+                calculateRate(wins, totalMatches), heroIds, equipmentIds);
+        accessControlService.createPlayer(admin, player);
+        output.println("Player created.");
+    }
+
+    private void updatePlayer(Person admin) {
+        String playerId = required("Player ID to update: ");
+        Player existing = requirePlayer(playerId);
+        String displayName = required("New display name: ");
+        String teamId = optional("New team ID (blank for none): ");
+        int level = requiredInt("Level: ", 0, Integer.MAX_VALUE);
+        int totalMatches = requiredInt("Total matches: ", 0, Integer.MAX_VALUE);
+        int wins = requiredInt("Wins: ", 0, Integer.MAX_VALUE);
+        int losses = requiredInt("Losses: ", 0, Integer.MAX_VALUE);
+        List<String> heroIds = csv("Owned hero IDs (comma separated): ");
+        List<String> equipmentIds = csv("Equipment IDs (comma separated): ");
+
+        Player replacement = new Player(existing.getId(), existing.getUsername(),
+                existing.getPasswordHash(), displayName, playerId, teamId,
+                level, totalMatches, wins, losses,
+                calculateRate(wins, totalMatches), heroIds, equipmentIds);
+        accessControlService.updatePlayer(admin, playerId, replacement);
+        output.println("Player updated.");
+    }
+
+    private void deletePlayer(Person admin) {
+        accessControlService.deletePlayer(admin, required("Player ID to delete: "));
+        output.println("Player deleted.");
+    }
+
+    private void createTeam(Person admin) {
+        String teamId = required("Team ID: ");
+        String name = required("Team name: ");
+        List<String> members = csv("Member player IDs (comma separated): ");
+        int totalMatches = requiredInt("Total matches: ", 0, Integer.MAX_VALUE);
+        int wins = requiredInt("Wins: ", 0, Integer.MAX_VALUE);
+        int losses = requiredInt("Losses: ", 0, Integer.MAX_VALUE);
+        Team team = new Team(teamId, name, members, totalMatches, wins, losses,
+                calculateRate(wins, totalMatches));
+        accessControlService.createTeam(admin, team);
+        output.println("Team created.");
+    }
+
+    private void updateTeam(Person admin) {
+        String teamId = required("Team ID to update: ");
+        requireTeam(teamId);
+        String name = required("New team name: ");
+        List<String> members = csv("Member player IDs (comma separated): ");
+        int totalMatches = requiredInt("Total matches: ", 0, Integer.MAX_VALUE);
+        int wins = requiredInt("Wins: ", 0, Integer.MAX_VALUE);
+        int losses = requiredInt("Losses: ", 0, Integer.MAX_VALUE);
+        Team replacement = new Team(teamId, name, members,
+                totalMatches, wins, losses, calculateRate(wins, totalMatches));
+        accessControlService.updateTeam(admin, teamId, replacement);
+        output.println("Team updated.");
+    }
+
+    private void deleteTeam(Person admin) {
+        accessControlService.deleteTeam(admin, required("Team ID to delete: "));
+        output.println("Team deleted.");
+    }
+
+    private void createHero(Person admin) {
+        Hero hero = readHero(null);
+        accessControlService.createHero(admin, hero);
+        output.println("Hero created.");
+    }
+
+    private void updateHero(Person admin) {
+        String heroId = required("Hero ID to update: ");
+        requireHero(heroId);
+        Hero hero = readHero(heroId);
+        accessControlService.updateHero(admin, heroId, hero);
+        output.println("Hero updated.");
+    }
+
+    private Hero readHero(String existingId) {
+        String heroId = existingId == null ? required("Hero ID: ") : existingId;
+        String name = required("Hero name: ");
+        HeroType type = readEnum("Hero type", HeroType.values());
+        int health = requiredInt("Health: ", 0, Integer.MAX_VALUE);
+        int attack = requiredInt("Attack: ", 0, Integer.MAX_VALUE);
+        int defense = requiredInt("Defense: ", 0, Integer.MAX_VALUE);
+        int difficulty = requiredInt("Difficulty (1-5): ", 1, 5);
+        List<String> equipmentIds =
+                csv("Compatible equipment IDs (comma separated): ");
+        return new Hero(heroId, name, type, health, attack, defense,
+                difficulty, equipmentIds);
+    }
+
+    private void deleteHero(Person admin) {
+        accessControlService.deleteHero(admin, required("Hero ID to delete: "));
+        output.println("Hero deleted.");
+    }
+
+    private void createEquipment(Person admin) {
+        Equipment equipment = readEquipment(null);
+        accessControlService.createEquipment(admin, equipment);
+        output.println("Equipment created.");
+    }
+
+    private void updateEquipment(Person admin) {
+        String equipmentId = required("Equipment ID to update: ");
+        requireEquipment(equipmentId);
+        Equipment equipment = readEquipment(equipmentId);
+        accessControlService.updateEquipment(admin, equipmentId, equipment);
+        output.println("Equipment updated.");
+    }
+
+    private Equipment readEquipment(String existingId) {
+        String equipmentId =
+                existingId == null ? required("Equipment ID: ") : existingId;
+        String name = required("Equipment name: ");
+        EquipmentType type = readEnum("Equipment type", EquipmentType.values());
+        int attack = requiredInt("Attack bonus: ", 0, Integer.MAX_VALUE);
+        int magic = requiredInt("Magic bonus: ", 0, Integer.MAX_VALUE);
+        int defense = requiredInt("Defense bonus: ", 0, Integer.MAX_VALUE);
+        int health = requiredInt("Health bonus: ", 0, Integer.MAX_VALUE);
+        int movement = requiredInt("Movement bonus: ", 0, Integer.MAX_VALUE);
+        int usage = requiredInt("Usage count: ", 0, Integer.MAX_VALUE);
+        return new Equipment(equipmentId, name, type, attack, magic,
+                defense, health, movement, usage);
+    }
+
+    private void deleteEquipment(Person admin) {
+        accessControlService.deleteEquipment(
+                admin, required("Equipment ID to delete: "));
+        output.println("Equipment deleted.");
+    }
+
+    private void changeDisplayName(Player player) {
+        runAction(() -> {
+            String displayName = required("New display name: ");
+            accessControlService.updatePlayerDisplayName(
+                    player, player.getPlayerId(), displayName);
+            output.println("Display name updated.");
+        });
+    }
+
+    private void changePassword(Player player) {
+        runAction(() -> {
+            String currentPassword = required("Current password: ");
+            String newPassword = required("New password: ");
+            accessControlService.changeOwnPassword(
+                    player, currentPassword, newPassword);
+            output.println("Password updated.");
+        });
+    }
+
+    private <E extends Enum<E>> E readEnum(String label, E[] values) {
+        output.println(label + ":");
+        for (int index = 0; index < values.length; index++) {
+            output.printf("%d. %s%n", index + 1, values[index]);
+        }
+        int selection = requiredInt("Select: ", 1, values.length);
+        return values[selection - 1];
+    }
+
+    private String required(String prompt) {
+        String value = input.readRequiredText(prompt);
+        if (value == null) {
+            throw new InputEndedException();
+        }
+        return value;
+    }
+
+    private String optional(String prompt) {
+        String value = input.readText(prompt);
+        if (value == null) {
+            throw new InputEndedException();
+        }
+        return value;
+    }
+
+    private int requiredInt(String prompt, int minimum, int maximum) {
+        Integer value = input.readIntInRange(prompt, minimum, maximum);
+        if (value == null) {
+            throw new InputEndedException();
+        }
+        return value;
+    }
+
+    private List<String> csv(String prompt) {
+        String value = optional(prompt);
+        if (value.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> values = new ArrayList<>();
+        for (String part : value.split(",")) {
+            values.add(part.trim());
+        }
+        return values;
+    }
+
+    private Player requirePlayer(String playerId) {
+        Player player = dataManager.getPlayerById(playerId);
+        if (player == null) {
+            throw new IllegalArgumentException(
+                    "player ID does not exist: " + playerId);
+        }
+        return player;
+    }
+
+    private Team requireTeam(String teamId) {
+        Team team = dataManager.getTeamById(teamId);
+        if (team == null) {
+            throw new IllegalArgumentException("team ID does not exist: " + teamId);
+        }
+        return team;
+    }
+
+    private Hero requireHero(String heroId) {
+        Hero hero = dataManager.getHeroById(heroId);
+        if (hero == null) {
+            throw new IllegalArgumentException("hero ID does not exist: " + heroId);
+        }
+        return hero;
+    }
+
+    private Equipment requireEquipment(String equipmentId) {
+        Equipment equipment = dataManager.getEquipmentById(equipmentId);
+        if (equipment == null) {
+            throw new IllegalArgumentException(
+                    "equipment ID does not exist: " + equipmentId);
+        }
+        return equipment;
+    }
+
+    private void runAction(Action action) {
+        try {
+            action.run();
+        } catch (InputEndedException exception) {
+            return;
+        } catch (IllegalArgumentException | SecurityException exception) {
+            output.println("Operation failed: " + exception.getMessage());
+        }
+        input.pause();
+    }
+
+    private static double calculateRate(int wins, int totalMatches) {
+        if (totalMatches == 0) {
+            return 0.0;
+        }
+        return Math.round(wins * 1000.0 / totalMatches) / 10.0;
+    }
+
+    @FunctionalInterface
+    private interface Action {
+        void run();
+    }
+
+    private static final class InputEndedException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
     }
 
     private void searchPlayers() {

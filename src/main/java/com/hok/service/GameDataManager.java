@@ -33,27 +33,59 @@ public class GameDataManager {
     }
 
     public void addAdmin(String adminId, Admin admin) {
-        admins.put(requireId(adminId), requireItem(admin, "admin"));
+        putNew(admins, adminId, admin, "admin");
     }
 
     public void addPlayer(String playerId, Player player) {
-        players.put(requireId(playerId), requireItem(player, "player"));
+        putNew(players, playerId, player, "player");
     }
 
     public void addTeam(String teamId, Team team) {
-        teams.put(requireId(teamId), requireItem(team, "team"));
+        putNew(teams, teamId, team, "team");
     }
 
     public void addHero(String heroId, Hero hero) {
-        heroes.put(requireId(heroId), requireItem(hero, "hero"));
+        putNew(heroes, heroId, hero, "hero");
     }
 
     public void addEquipment(String equipmentId, Equipment item) {
-        equipment.put(requireId(equipmentId), requireItem(item, "equipment"));
+        putNew(equipment, equipmentId, item, "equipment");
     }
 
     public void addMatchRecord(MatchRecord matchRecord) {
         matchRecords.add(requireItem(matchRecord, "matchRecord"));
+    }
+
+    public void updatePlayer(String playerId, Player player) {
+        replaceExisting(players, playerId, player, "player");
+    }
+
+    public void updateTeam(String teamId, Team team) {
+        replaceExisting(teams, teamId, team, "team");
+    }
+
+    public void updateHero(String heroId, Hero hero) {
+        replaceExisting(heroes, heroId, hero, "hero");
+    }
+
+    public void updateEquipment(String equipmentId, Equipment item) {
+        replaceExisting(equipment, equipmentId, item, "equipment");
+    }
+
+    public Player removePlayer(String playerId) {
+        return players.remove(requireId(playerId));
+    }
+
+    public Team removeTeam(String teamId) {
+        return teams.remove(requireId(teamId));
+    }
+
+    public Hero removeHero(String heroId) {
+        return heroes.remove(requireId(heroId));
+    }
+
+    public Equipment removeEquipment(String equipmentId) {
+        return equipment.remove(requireId(equipmentId));
     }
 
     public Admin getAdminById(String adminId) {
@@ -162,5 +194,27 @@ public class GameDataManager {
 
     private static <T> T requireItem(T item, String name) {
         return Objects.requireNonNull(item, name + " must not be null");
+    }
+
+    private static <T> void putNew(
+            Map<String, T> items, String id, T item, String name) {
+        String normalizedId = requireId(id);
+        requireItem(item, name);
+        if (items.containsKey(normalizedId)) {
+            throw new IllegalArgumentException(
+                    name + " ID already exists: " + normalizedId);
+        }
+        items.put(normalizedId, item);
+    }
+
+    private static <T> void replaceExisting(
+            Map<String, T> items, String id, T item, String name) {
+        String normalizedId = requireId(id);
+        requireItem(item, name);
+        if (!items.containsKey(normalizedId)) {
+            throw new IllegalArgumentException(
+                    name + " ID does not exist: " + normalizedId);
+        }
+        items.put(normalizedId, item);
     }
 }

@@ -16,15 +16,20 @@ public final class InputHelper {
 
     public String readRequiredText(String prompt) {
         while (true) {
-            String value = readLine(prompt);
+            String value = readText(prompt);
             if (value == null) {
                 return null;
             }
-            if (!value.trim().isEmpty()) {
-                return value.trim();
+            if (!value.isEmpty()) {
+                return value;
             }
             output.println("Input must not be blank.");
         }
+    }
+
+    public String readText(String prompt) {
+        String value = readLine(prompt);
+        return value == null ? null : value.trim();
     }
 
     public Integer readIntInRange(String prompt, int minimum, int maximum) {
