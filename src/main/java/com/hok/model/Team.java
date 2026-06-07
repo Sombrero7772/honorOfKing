@@ -1,5 +1,7 @@
 package com.hok.model;
 
+import com.hok.util.TextSupport;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -86,5 +88,10 @@ public class Team implements Searchable {
 
     public void setWinRate(double winRate) {
         this.winRate = winRate;
+    }
+
+    @Override
+    public boolean matches(String keyword) {
+        return TextSupport.matchesAny(keyword, teamId, name);
     }
 }

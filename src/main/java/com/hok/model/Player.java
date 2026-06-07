@@ -1,5 +1,7 @@
 package com.hok.model;
 
+import com.hok.util.TextSupport;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -106,6 +108,11 @@ public class Player extends Person implements Searchable {
 
     public void setEquippedItemIds(List<String> equippedItemIds) {
         this.equippedItemIds = copyList(equippedItemIds);
+    }
+
+    @Override
+    public boolean matches(String keyword) {
+        return TextSupport.matchesAny(keyword, playerId, getDisplayName(), getUsername());
     }
 
     private static List<String> copyList(List<String> source) {
