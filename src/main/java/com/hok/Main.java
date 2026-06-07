@@ -10,6 +10,9 @@ import com.hok.model.Role;
 import com.hok.model.Team;
 import com.hok.service.AccessControlService;
 import com.hok.service.AuthenticationService;
+import com.hok.service.FileStorageService;
+import com.hok.service.FileStorageService.Reason;
+import com.hok.service.FileStorageService.StorageException;
 import com.hok.service.GameDataManager;
 import com.hok.service.RankingService;
 import com.hok.service.RankingService.RankedPlayer;
@@ -20,6 +23,8 @@ import com.hok.util.PasswordHasher;
 
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -28,16 +33,18 @@ import java.util.Optional;
 public final class Main {
     private final InputHelper input;
     private final PrintStream output;
+    private final FileStorageService fileStorageService;
     private final GameDataManager dataManager;
     private final AccessControlService accessControlService;
     private final AuthenticationService authenticationService;
     private final SearchService searchService;
     private final RankingService rankingService;
 
-    private Main(InputStream inputStream, PrintStream output) {
-        dataManager = DataInitializer.createDefaultData();
+    private Main(InputStream inputStream, PrintStream output, Path dataDirectory) {
         this.input = new InputHelper(inputStream, output);
         this.output = output;
+        fileStorageService = new FileStorageService(dataDirectory);
+        dataManager = loadInitialData();
         accessControlService = new AccessControlService(dataManager);
         authenticationService = new AuthenticationService(dataManager);
         searchService = new SearchService(dataManager);
@@ -45,11 +52,69 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        run(System.in, System.out);
+        run(System.in, System.out, defaultDataDirectory());
     }
 
     public static void run(InputStream input, PrintStream output) {
-        new Main(input, output).start();
+        run(input, output, defaultDataDirectory());
+    }
+
+    public static void run(InputStream input, PrintStream output, Path dataDirectory) {
+        new Main(input, output, dataDirectory).start();
+    }
+
+    private static Path defaultDataDirectory() {
+        return Paths.get(System.getProperty("hok.data.dir", "data"));
+    }
+
+    private GameDataManager loadInitialData() {
+        try {
+            GameDataManager loaded = fileStorageService.load();
+            output.println("Loaded saved data from "
+                    + fileStorageService.getDataDirectory() + ".");
+            return loaded;
+        } catch (StorageException exception) {
+            GameDataManager defaults = DataInitializer.createDefaultData();
+            if (exception.getReason() == Reason.MISSING_DATA) {
+                if (fileStorageService.hasAnyStoredData()) {
+                    output.println("Saved data is incomplete: "
+                            + exception.getMessage());
+                    backupStoredData();
+                } else {
+                    output.println(
+                            "No complete saved data found. Using default data.");
+                }
+            } else if (exception.getReason() == Reason.INVALID_DATA) {
+                output.println("Saved data is invalid: " + exception.getMessage());
+                backupStoredData();
+            } else {
+                output.println("Saved data could not be read: " + exception.getMessage());
+            }
+            saveDefaults(defaults);
+            return defaults;
+        }
+    }
+
+    private void backupStoredData() {
+        try {
+            Path backup = fileStorageService.backupExistingData();
+            if (backup != null) {
+                output.println("Existing stored data was backed up to "
+                        + backup + ".");
+            }
+        } catch (StorageException exception) {
+            output.println("Warning: " + exception.getMessage() + ".");
+        }
+    }
+
+    private void saveDefaults(GameDataManager defaults) {
+        try {
+            fileStorageService.save(defaults);
+            output.println("Default data was saved.");
+        } catch (StorageException exception) {
+            output.println("Warning: default data could not be saved: "
+                    + exception.getMessage() + ".");
+        }
     }
 
     private void start() {
@@ -503,12 +568,22 @@ public final class Main {
     private void runAction(Action action) {
         try {
             action.run();
+            saveData();
         } catch (InputEndedException exception) {
             return;
         } catch (IllegalArgumentException | SecurityException exception) {
             output.println("Operation failed: " + exception.getMessage());
         }
         input.pause();
+    }
+
+    private void saveData() {
+        try {
+            fileStorageService.save(dataManager);
+        } catch (StorageException exception) {
+            output.println("Warning: changes are only in memory; saving failed: "
+                    + exception.getMessage() + ".");
+        }
     }
 
     private static double calculateRate(int wins, int totalMatches) {

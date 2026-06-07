@@ -4,6 +4,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public final class MainMenuTest {
     private MainMenuTest() {
@@ -117,9 +119,17 @@ public final class MainMenuTest {
 
     private static String run(String commands) {
         ByteArrayOutputStream outputBytes = new ByteArrayOutputStream();
-        Main.run(
-                new ByteArrayInputStream(commands.getBytes(StandardCharsets.UTF_8)),
-                new PrintStream(outputBytes));
+        try {
+            Path dataDirectory = Files.createTempDirectory("hok-menu-test")
+                    .resolve("data");
+            Main.run(
+                    new ByteArrayInputStream(
+                            commands.getBytes(StandardCharsets.UTF_8)),
+                    new PrintStream(outputBytes),
+                    dataDirectory);
+        } catch (java.io.IOException exception) {
+            throw new AssertionError("unable to create test directory", exception);
+        }
         return new String(outputBytes.toByteArray(), StandardCharsets.UTF_8);
     }
 
