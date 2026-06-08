@@ -28,7 +28,7 @@ public final class PersistenceMenuTest {
                 "1",
                 "player01",
                 "player123",
-                "6",
+                "8",
                 "Persistent Name",
                 "",
                 "0",

@@ -396,7 +396,8 @@ public final class AccessControlService {
     }
 
     private static void requirePercentage(double value, String name) {
-        if (value < 0.0 || value > 100.0) {
+        if (Double.isNaN(value) || Double.isInfinite(value)
+                || value < 0.0 || value > 100.0) {
             throw new IllegalArgumentException(name + " must be from 0 to 100");
         }
     }

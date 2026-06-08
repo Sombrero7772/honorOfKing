@@ -19,10 +19,24 @@ public final class SearchServiceTest {
                 "team search should find a name");
         check("H002".equals(searchService.searchHeroes("ANGELA").get(0).getHeroId()),
                 "hero search should be case insensitive");
+        check("E001".equals(searchService.searchEquipment("shadow").get(0)
+                        .getEquipmentId()),
+                "equipment search should find a name");
+        check("E011".equals(searchService.rankEquipmentByUsage().get(0)
+                        .getEquipmentId()),
+                "equipment usage ranking should sort by usage count");
+        check("M010".equals(searchService.findMatchesForPlayer("P001").get(0)
+                        .getMatchId()),
+                "player match history should be sorted by recent date");
+        check("M010".equals(searchService.findMatchesForTeam("T001").get(0)
+                        .getMatchId()),
+                "team match history should be sorted by recent date");
         check(searchService.searchPlayers("missing").isEmpty(),
                 "unknown search should return an empty list");
         check(searchService.searchTeams(" ").isEmpty(),
                 "blank search should return an empty list");
+        check(searchService.searchEquipment(" ").isEmpty(),
+                "blank equipment search should return an empty list");
 
         System.out.println("SearchServiceTest passed");
     }

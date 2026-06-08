@@ -14,6 +14,7 @@ public final class MainMenuTest {
     public static void main(String[] args) {
         testPlayerMenuFlow();
         testPlayerProfileUpdate();
+        testRequirementDetailMenus();
         testAdminMenuFlow();
         testAdminDataManagement();
         testFailedLogin();
@@ -31,7 +32,7 @@ public final class MainMenuTest {
                 "4",
                 "1",
                 "",
-                "5",
+                "7",
                 "",
                 "0",
                 "0") + "\n";
@@ -65,7 +66,7 @@ public final class MainMenuTest {
                 "successful login should welcome the administrator");
         check(output.contains("=== Administrator Menu ==="),
                 "admin login should open the administrator menu");
-        check(!output.contains("5. View my profile"),
+        check(!output.contains("View my profile"),
                 "the administrator menu should not show player-only options");
     }
 
@@ -74,10 +75,10 @@ public final class MainMenuTest {
                 "1",
                 "player01",
                 "player123",
-                "6",
+                "8",
                 "Updated SkyBlade",
                 "",
-                "5",
+                "7",
                 "",
                 "0",
                 "0") + "\n";
@@ -94,7 +95,7 @@ public final class MainMenuTest {
                 "1",
                 "admin",
                 "admin123",
-                "8",
+                "10",
                 "1",
                 "E900",
                 "Test Blade",
@@ -115,6 +116,51 @@ public final class MainMenuTest {
                 "administrator should see equipment management");
         check(output.contains("Equipment created."),
                 "administrator should create equipment through the menu");
+    }
+
+    private static void testRequirementDetailMenus() {
+        String commands = String.join("\n",
+                "1",
+                "player01",
+                "player123",
+                "1",
+                "SkyBlade",
+                "",
+                "2",
+                "DragonFire",
+                "",
+                "3",
+                "Arthur",
+                "",
+                "5",
+                "",
+                "",
+                "6",
+                "1",
+                "P001",
+                "",
+                "0",
+                "0") + "\n";
+
+        String output = run(commands);
+        check(output.contains("Owned heroes:"),
+                "player details should include owned heroes");
+        check(output.contains("Equipped items:"),
+                "player details should include equipment");
+        check(output.contains("Average level:"),
+                "team details should include average level");
+        check(output.contains("Top player:"),
+                "team details should include a top player");
+        check(output.contains("Compatible equipment:"),
+                "hero details should include compatible equipment");
+        check(output.contains("Owned by players:"),
+                "hero details should include owning players");
+        check(output.contains("Rank | Equipment | Type | Usage count"),
+                "equipment usage ranking should be available");
+        check(output.contains("Recent matches for SkyBlade (P001):"),
+                "player match history should be available");
+        check(output.contains("Hero picks:"),
+                "match history should display hero picks");
     }
 
     private static String run(String commands) {

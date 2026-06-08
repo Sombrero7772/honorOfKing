@@ -1,6 +1,8 @@
 package com.hok.service;
 
+import com.hok.model.Equipment;
 import com.hok.model.Hero;
+import com.hok.model.MatchRecord;
 import com.hok.model.Player;
 import com.hok.model.Searchable;
 import com.hok.model.Team;
@@ -8,6 +10,7 @@ import com.hok.model.Team;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -31,9 +34,53 @@ public class SearchService {
         return findMatches(dataManager.getAllHeroes(), keyword);
     }
 
+    public List<Equipment> searchEquipment(String keyword) {
+        return findMatches(dataManager.getAllEquipment(), keyword);
+    }
+
+    public List<Equipment> rankEquipmentByUsage() {
+        List<Equipment> ranked = new ArrayList<>(dataManager.getAllEquipment());
+        ranked.sort(Comparator.comparingInt(Equipment::getUsageCount)
+                .reversed()
+                .thenComparing(Equipment::getEquipmentId,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        return Collections.unmodifiableList(ranked);
+    }
+
+    public List<MatchRecord> findMatchesForPlayer(String playerId) {
+        if (isBlank(playerId)) {
+            return Collections.emptyList();
+        }
+        String normalizedPlayerId = playerId.trim();
+        List<MatchRecord> matches = new ArrayList<>();
+        for (MatchRecord match : dataManager.getAllMatchRecords()) {
+            if (match.getPlayerHeroPickIds().containsKey(normalizedPlayerId)) {
+                matches.add(match);
+            }
+        }
+        sortMatchesByDate(matches);
+        return Collections.unmodifiableList(matches);
+    }
+
+    public List<MatchRecord> findMatchesForTeam(String teamId) {
+        if (isBlank(teamId)) {
+            return Collections.emptyList();
+        }
+        String normalizedTeamId = teamId.trim();
+        List<MatchRecord> matches = new ArrayList<>();
+        for (MatchRecord match : dataManager.getAllMatchRecords()) {
+            if (normalizedTeamId.equals(match.getTeamAId())
+                    || normalizedTeamId.equals(match.getTeamBId())) {
+                matches.add(match);
+            }
+        }
+        sortMatchesByDate(matches);
+        return Collections.unmodifiableList(matches);
+    }
+
     private static <T extends Searchable> List<T> findMatches(
             Collection<T> items, String keyword) {
-        if (keyword == null || keyword.trim().isEmpty()) {
+        if (isBlank(keyword)) {
             return Collections.emptyList();
         }
 
@@ -44,5 +91,17 @@ public class SearchService {
             }
         }
         return Collections.unmodifiableList(matches);
+    }
+
+    private static void sortMatchesByDate(List<MatchRecord> matches) {
+        matches.sort(Comparator.comparing(MatchRecord::getMatchDate,
+                        Comparator.nullsLast(Comparator.naturalOrder()))
+                .reversed()
+                .thenComparing(MatchRecord::getMatchId,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

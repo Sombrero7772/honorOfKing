@@ -122,6 +122,10 @@ public final class AccessControlServiceTest {
         expectIllegal(() -> access.createHero(admin, new Hero(
                 "H900", "Invalid Hero", HeroType.MAGE,
                 1000, 100, 50, 3, Collections.singletonList("E999"))));
+
+        expectIllegal(() -> access.createTeam(admin, new Team(
+                "T900", "Invalid Rate", Collections.emptyList(),
+                0, 0, 0, Double.NaN)));
     }
 
     private static void expectSecurity(Action action) {

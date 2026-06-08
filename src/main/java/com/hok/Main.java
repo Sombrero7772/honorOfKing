@@ -4,6 +4,8 @@ import com.hok.model.Equipment;
 import com.hok.model.EquipmentType;
 import com.hok.model.Hero;
 import com.hok.model.HeroType;
+import com.hok.model.MatchRecord;
+import com.hok.model.MatchResult;
 import com.hok.model.Person;
 import com.hok.model.Player;
 import com.hok.model.Role;
@@ -27,7 +29,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class Main {
@@ -168,23 +172,23 @@ public final class Main {
             output.println();
             output.println("=== Administrator Menu ===");
             printCommonOptions();
-            output.println("5. Manage players");
-            output.println("6. Manage teams");
-            output.println("7. Manage heroes");
-            output.println("8. Manage equipment");
+            output.println("7. Manage players");
+            output.println("8. Manage teams");
+            output.println("9. Manage heroes");
+            output.println("10. Manage equipment");
             output.println("0. Logout");
-            Integer choice = input.readIntInRange("Select: ", 0, 8);
+            Integer choice = input.readIntInRange("Select: ", 0, 10);
             if (choice == null || choice == 0) {
                 output.println("Logged out.");
                 return;
             }
-            if (choice <= 4) {
+            if (choice <= 6) {
                 handleCommonChoice(choice);
-            } else if (choice == 5) {
-                showPlayerManagementMenu(admin);
-            } else if (choice == 6) {
-                showTeamManagementMenu(admin);
             } else if (choice == 7) {
+                showPlayerManagementMenu(admin);
+            } else if (choice == 8) {
+                showTeamManagementMenu(admin);
+            } else if (choice == 9) {
                 showHeroManagementMenu(admin);
             } else {
                 showEquipmentManagementMenu(admin);
@@ -197,21 +201,21 @@ public final class Main {
             output.println();
             output.println("=== Player Menu ===");
             printCommonOptions();
-            output.println("5. View my profile");
-            output.println("6. Change display name");
-            output.println("7. Change password");
+            output.println("7. View my profile");
+            output.println("8. Change display name");
+            output.println("9. Change password");
             output.println("0. Logout");
-            Integer choice = input.readIntInRange("Select: ", 0, 7);
+            Integer choice = input.readIntInRange("Select: ", 0, 9);
             if (choice == null || choice == 0) {
                 output.println("Logged out.");
                 return;
             }
-            if (choice == 5) {
+            if (choice == 7) {
                 printPlayer(currentPlayer);
                 input.pause();
-            } else if (choice == 6) {
+            } else if (choice == 8) {
                 changeDisplayName(currentPlayer);
-            } else if (choice == 7) {
+            } else if (choice == 9) {
                 changePassword(currentPlayer);
             } else {
                 handleCommonChoice(choice);
@@ -224,6 +228,8 @@ public final class Main {
         output.println("2. Search teams");
         output.println("3. Search heroes");
         output.println("4. Player leaderboard");
+        output.println("5. Equipment lookup and usage ranking");
+        output.println("6. Match history");
     }
 
     private void handleCommonChoice(int choice) {
@@ -239,6 +245,12 @@ public final class Main {
                 break;
             case 4:
                 showLeaderboardMenu();
+                break;
+            case 5:
+                searchEquipment();
+                break;
+            case 6:
+                showMatchHistoryMenu();
                 break;
             default:
                 throw new IllegalArgumentException("unsupported menu choice: " + choice);
@@ -628,10 +640,7 @@ public final class Main {
             output.println("No teams found.");
         } else {
             for (Team team : teams) {
-                output.printf("%s | %s | Members: %d | Matches: %d | Win rate: %.1f%%%n",
-                        team.getTeamId(), team.getName(),
-                        team.getMemberPlayerIds().size(), team.getTotalMatches(),
-                        team.getWinRate());
+                printTeam(team);
             }
         }
         input.pause();
@@ -647,11 +656,28 @@ public final class Main {
             output.println("No heroes found.");
         } else {
             for (Hero hero : heroes) {
-                output.printf(
-                        "%s | %s | Type: %s | HP: %d | Attack: %d | Defense: %d | Difficulty: %d%n",
-                        hero.getHeroId(), hero.getName(), hero.getType(),
-                        hero.getHealth(), hero.getAttack(), hero.getDefense(),
-                        hero.getDifficulty());
+                printHero(hero);
+            }
+        }
+        input.pause();
+    }
+
+    private void searchEquipment() {
+        String keyword = input.readText(
+                "Equipment ID or name (blank for usage ranking): ");
+        if (keyword == null) {
+            return;
+        }
+        if (keyword.isEmpty()) {
+            printEquipmentRanking();
+        } else {
+            List<Equipment> items = searchService.searchEquipment(keyword);
+            if (items.isEmpty()) {
+                output.println("No equipment found.");
+            } else {
+                for (Equipment item : items) {
+                    printEquipment(item);
+                }
             }
         }
         input.pause();
@@ -691,6 +717,70 @@ public final class Main {
         input.pause();
     }
 
+    private void showMatchHistoryMenu() {
+        output.println();
+        output.println("=== Match History ===");
+        output.println("1. Player history");
+        output.println("2. Team history");
+        output.println("0. Back");
+        Integer choice = input.readIntInRange("Select: ", 0, 2);
+        if (choice == null || choice == 0) {
+            return;
+        }
+
+        if (choice == 1) {
+            showPlayerMatchHistory();
+        } else {
+            showTeamMatchHistory();
+        }
+        input.pause();
+    }
+
+    private void showPlayerMatchHistory() {
+        String playerId = input.readRequiredText("Player ID: ");
+        if (playerId == null) {
+            return;
+        }
+        Player player = dataManager.getPlayerById(playerId);
+        if (player == null) {
+            output.println("No player found.");
+            return;
+        }
+        List<MatchRecord> matches =
+                searchService.findMatchesForPlayer(player.getPlayerId());
+        if (matches.isEmpty()) {
+            output.println("No matches found.");
+            return;
+        }
+        output.printf("Recent matches for %s (%s):%n",
+                player.getDisplayName(), player.getPlayerId());
+        for (MatchRecord match : matches) {
+            printMatchForPlayer(match, player);
+        }
+    }
+
+    private void showTeamMatchHistory() {
+        String teamId = input.readRequiredText("Team ID: ");
+        if (teamId == null) {
+            return;
+        }
+        Team team = dataManager.getTeamById(teamId);
+        if (team == null) {
+            output.println("No team found.");
+            return;
+        }
+        List<MatchRecord> matches = searchService.findMatchesForTeam(team.getTeamId());
+        if (matches.isEmpty()) {
+            output.println("No matches found.");
+            return;
+        }
+        output.printf("Recent matches for %s (%s):%n",
+                team.getName(), team.getTeamId());
+        for (MatchRecord match : matches) {
+            printMatchForTeam(match, team);
+        }
+    }
+
     private void printRankings(List<RankedPlayer> rankings) {
         output.println("Rank | Player | Score");
         for (RankedPlayer ranking : rankings) {
@@ -702,10 +792,259 @@ public final class Main {
         }
     }
 
+    private void printEquipmentRanking() {
+        output.println("Rank | Equipment | Type | Usage count");
+        List<Equipment> ranked = searchService.rankEquipmentByUsage();
+        int previousUsage = -1;
+        int previousRank = 0;
+        for (int index = 0; index < ranked.size(); index++) {
+            Equipment item = ranked.get(index);
+            int rank = index + 1;
+            if (index > 0 && item.getUsageCount() == previousUsage) {
+                rank = previousRank;
+            }
+            output.printf("%d | %s (%s) | %s | %d%n",
+                    rank, item.getName(), item.getEquipmentId(),
+                    item.getType(), item.getUsageCount());
+            previousUsage = item.getUsageCount();
+            previousRank = rank;
+        }
+    }
+
     private void printPlayer(Player player) {
         output.printf(
                 "%s | %s | Team: %s | Level: %d | Matches: %d | Win rate: %.1f%%%n",
-                player.getPlayerId(), player.getDisplayName(), player.getTeamId(),
+                player.getPlayerId(), player.getDisplayName(),
+                displayTeam(player.getTeamId()),
                 player.getLevel(), player.getTotalMatches(), player.getWinRate());
+        output.println("Owned heroes: "
+                + describeHeroes(player.getOwnedHeroIds()));
+        output.println("Equipped items: "
+                + describeEquipment(player.getEquippedItemIds()));
+    }
+
+    private void printTeam(Team team) {
+        output.printf("%s | %s | Matches: %d | Win rate: %.1f%%%n",
+                team.getTeamId(), team.getName(), team.getTotalMatches(),
+                team.getWinRate());
+        output.printf("Average level: %.1f | Top player: %s%n",
+                averageLevel(team), displayPlayer(findTopPlayer(team)));
+        output.println("Members: " + describePlayers(team.getMemberPlayerIds()));
+    }
+
+    private void printHero(Hero hero) {
+        output.printf(
+                "%s | %s | Type: %s | HP: %d | Attack: %d | Defense: %d | Difficulty: %d%n",
+                hero.getHeroId(), hero.getName(), hero.getType(),
+                hero.getHealth(), hero.getAttack(), hero.getDefense(),
+                hero.getDifficulty());
+        output.println("Compatible equipment: "
+                + describeEquipment(hero.getCompatibleEquipmentIds()));
+        output.println("Owned by players: " + describeHeroOwners(hero.getHeroId()));
+    }
+
+    private void printEquipment(Equipment item) {
+        output.printf(
+                "%s | %s | Type: %s | Attack: %d | Magic: %d | Defense: %d | Health: %d | Movement: %d | Usage: %d%n",
+                item.getEquipmentId(), item.getName(), item.getType(),
+                item.getAttackBonus(), item.getMagicBonus(),
+                item.getDefenseBonus(), item.getHealthBonus(),
+                item.getMovementBonus(), item.getUsageCount());
+    }
+
+    private void printMatchForPlayer(MatchRecord match, Player player) {
+        String teamId = teamIdForPlayerMatch(match, player);
+        String opponent = isBlank(teamId)
+                ? displayTeams(match.getTeamAId(), match.getTeamBId())
+                : displayTeam(opponentTeamId(match, teamId));
+        String result = isBlank(teamId) ? match.getResult().name()
+                : resultForTeam(match, teamId);
+        output.printf("%s | Opponent: %s | Result: %s | Hero: %s%n",
+                match.getMatchDate(), opponent, result,
+                displayHero(match.getPlayerHeroPickIds()
+                        .get(player.getPlayerId())));
+        output.println("Hero picks: " + describePicks(match));
+    }
+
+    private void printMatchForTeam(MatchRecord match, Team team) {
+        output.printf("%s | Opponent: %s | Result: %s%n",
+                match.getMatchDate(),
+                displayTeam(opponentTeamId(match, team.getTeamId())),
+                resultForTeam(match, team.getTeamId()));
+        output.println("Hero picks: " + describePicks(match));
+    }
+
+    private double averageLevel(Team team) {
+        int totalLevel = 0;
+        int memberCount = 0;
+        for (String playerId : team.getMemberPlayerIds()) {
+            Player player = dataManager.getPlayerById(playerId);
+            if (player != null) {
+                totalLevel += player.getLevel();
+                memberCount++;
+            }
+        }
+        if (memberCount == 0) {
+            return 0.0;
+        }
+        return Math.round((totalLevel * 10.0) / memberCount) / 10.0;
+    }
+
+    private Player findTopPlayer(Team team) {
+        Player topPlayer = null;
+        double topScore = 0.0;
+        for (String playerId : team.getMemberPlayerIds()) {
+            Player player = dataManager.getPlayerById(playerId);
+            if (player == null) {
+                continue;
+            }
+            double score = RankingService.calculateCustomScore(player);
+            if (topPlayer == null
+                    || Double.compare(score, topScore) > 0
+                    || (Double.compare(score, topScore) == 0
+                    && player.getPlayerId().compareToIgnoreCase(
+                            topPlayer.getPlayerId()) < 0)) {
+                topPlayer = player;
+                topScore = score;
+            }
+        }
+        return topPlayer;
+    }
+
+    private String describeHeroes(List<String> heroIds) {
+        List<String> descriptions = new ArrayList<>();
+        for (String heroId : heroIds) {
+            descriptions.add(displayHero(heroId));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    private String describeEquipment(List<String> equipmentIds) {
+        List<String> descriptions = new ArrayList<>();
+        for (String equipmentId : equipmentIds) {
+            descriptions.add(displayEquipment(equipmentId));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    private String describePlayers(List<String> playerIds) {
+        List<String> descriptions = new ArrayList<>();
+        for (String playerId : playerIds) {
+            descriptions.add(displayPlayer(dataManager.getPlayerById(playerId)));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    private String describeHeroOwners(String heroId) {
+        List<String> owners = new ArrayList<>();
+        for (Player player : dataManager.getAllPlayers()) {
+            if (player.getOwnedHeroIds().contains(heroId)) {
+                owners.add(displayPlayer(player));
+            }
+        }
+        owners.sort(String.CASE_INSENSITIVE_ORDER);
+        return joinOrNone(owners);
+    }
+
+    private String describePicks(MatchRecord match) {
+        List<Map.Entry<String, String>> picks =
+                new ArrayList<>(match.getPlayerHeroPickIds().entrySet());
+        picks.sort(Comparator.comparing(
+                (Map.Entry<String, String> entry) -> entry.getKey(),
+                String.CASE_INSENSITIVE_ORDER));
+        List<String> descriptions = new ArrayList<>();
+        for (Map.Entry<String, String> pick : picks) {
+            descriptions.add(displayPlayer(dataManager.getPlayerById(pick.getKey()))
+                    + " -> " + displayHero(pick.getValue()));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    private String displayTeam(String teamId) {
+        if (isBlank(teamId)) {
+            return "None";
+        }
+        Team team = dataManager.getTeamById(teamId);
+        if (team == null) {
+            return teamId;
+        }
+        return team.getName() + " (" + team.getTeamId() + ")";
+    }
+
+    private String displayTeams(String firstTeamId, String secondTeamId) {
+        return displayTeam(firstTeamId) + " vs " + displayTeam(secondTeamId);
+    }
+
+    private String displayPlayer(Player player) {
+        if (player == null) {
+            return "Unknown";
+        }
+        return player.getDisplayName() + " (" + player.getPlayerId() + ")";
+    }
+
+    private String displayHero(String heroId) {
+        if (isBlank(heroId)) {
+            return "None";
+        }
+        Hero hero = dataManager.getHeroById(heroId);
+        if (hero == null) {
+            return heroId;
+        }
+        return hero.getName() + " (" + hero.getHeroId() + ")";
+    }
+
+    private String displayEquipment(String equipmentId) {
+        if (isBlank(equipmentId)) {
+            return "None";
+        }
+        Equipment item = dataManager.getEquipmentById(equipmentId);
+        if (item == null) {
+            return equipmentId;
+        }
+        return item.getName() + " (" + item.getEquipmentId() + ")";
+    }
+
+    private String teamIdForPlayerMatch(MatchRecord match, Player player) {
+        if (!isBlank(player.getTeamId())
+                && (player.getTeamId().equals(match.getTeamAId())
+                || player.getTeamId().equals(match.getTeamBId()))) {
+            return player.getTeamId();
+        }
+        return "";
+    }
+
+    private String opponentTeamId(MatchRecord match, String teamId) {
+        if (teamId.equals(match.getTeamAId())) {
+            return match.getTeamBId();
+        }
+        if (teamId.equals(match.getTeamBId())) {
+            return match.getTeamAId();
+        }
+        return "";
+    }
+
+    private String resultForTeam(MatchRecord match, String teamId) {
+        if (match.getResult() == MatchResult.DRAW
+                || match.getResult() == MatchResult.CANCELLED) {
+            return match.getResult().name();
+        }
+        if (teamId.equals(match.getWinnerTeamId())) {
+            return "WIN";
+        }
+        if (match.getTeamAId().equals(teamId) || match.getTeamBId().equals(teamId)) {
+            return "LOSS";
+        }
+        return match.getResult().name();
+    }
+
+    private static String joinOrNone(List<String> values) {
+        if (values.isEmpty()) {
+            return "None";
+        }
+        return String.join(", ", values);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }
