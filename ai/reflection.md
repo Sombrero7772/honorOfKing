@@ -34,3 +34,17 @@ team lookup, and win/loss labeling that the menu depends on.
 
 Further refactoring can continue later by extracting display formatting or
 management-menu flows, but those moves are larger and should be separate commits.
+
+## AI Refactor Second Reflection
+
+The second pass extracted the display helper methods without moving the actual
+console output templates. This avoids coupling `DisplayService` to
+`PrintStream` and keeps the change behavior-preserving.
+
+The service now has one focused responsibility: convert stored IDs and model
+objects into readable labels and descriptions. The fallback behavior for blank
+and unknown IDs is covered directly by `DisplayServiceTest`.
+
+The next possible refactor area is the repeated administrator management-menu
+flow, but that has a wider interaction surface and should remain a later,
+separate change.

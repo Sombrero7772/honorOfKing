@@ -8,6 +8,8 @@
   ranking; player and team match-history ordering.
 - `DetailServiceTest`: team average level, top player, player match-team
   resolution, opponent lookup, and win/loss labels.
+- `DisplayServiceTest`: entity labels, unknown and blank fallbacks, empty lists,
+  hero owner ordering, and match-pick descriptions.
 - `RankingServiceTest`: win-rate, level, match-count, custom-score ranking, and
   tied ranks.
 - `InputHelperTest`: invalid input retry behavior.

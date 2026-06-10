@@ -12,6 +12,7 @@ import com.hok.model.Team;
 import com.hok.service.AccessControlService;
 import com.hok.service.AuthenticationService;
 import com.hok.service.DetailService;
+import com.hok.service.DisplayService;
 import com.hok.service.FileStorageService;
 import com.hok.service.FileStorageService.Reason;
 import com.hok.service.FileStorageService.StorageException;
@@ -29,9 +30,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 public final class Main {
@@ -44,6 +43,7 @@ public final class Main {
     private final SearchService searchService;
     private final RankingService rankingService;
     private final DetailService detailService;
+    private final DisplayService displayService;
 
     private Main(InputStream inputStream, PrintStream output, Path dataDirectory) {
         this.input = new InputHelper(inputStream, output);
@@ -55,6 +55,7 @@ public final class Main {
         searchService = new SearchService(dataManager);
         rankingService = new RankingService(dataManager);
         detailService = new DetailService(dataManager);
+        displayService = new DisplayService(dataManager);
     }
 
     public static void main(String[] args) {
@@ -817,12 +818,12 @@ public final class Main {
         output.printf(
                 "%s | %s | Team: %s | Level: %d | Matches: %d | Win rate: %.1f%%%n",
                 player.getPlayerId(), player.getDisplayName(),
-                displayTeam(player.getTeamId()),
+                displayService.displayTeam(player.getTeamId()),
                 player.getLevel(), player.getTotalMatches(), player.getWinRate());
         output.println("Owned heroes: "
-                + describeHeroes(player.getOwnedHeroIds()));
+                + displayService.describeHeroes(player.getOwnedHeroIds()));
         output.println("Equipped items: "
-                + describeEquipment(player.getEquippedItemIds()));
+                + displayService.describeEquipment(player.getEquippedItemIds()));
     }
 
     private void printTeam(Team team) {
@@ -831,8 +832,9 @@ public final class Main {
                 team.getWinRate());
         output.printf("Average level: %.1f | Top player: %s%n",
                 detailService.averageLevel(team),
-                displayPlayer(detailService.findTopPlayer(team)));
-        output.println("Members: " + describePlayers(team.getMemberPlayerIds()));
+                displayService.displayPlayer(detailService.findTopPlayer(team)));
+        output.println("Members: "
+                + displayService.describePlayers(team.getMemberPlayerIds()));
     }
 
     private void printHero(Hero hero) {
@@ -842,8 +844,10 @@ public final class Main {
                 hero.getHealth(), hero.getAttack(), hero.getDefense(),
                 hero.getDifficulty());
         output.println("Compatible equipment: "
-                + describeEquipment(hero.getCompatibleEquipmentIds()));
-        output.println("Owned by players: " + describeHeroOwners(hero.getHeroId()));
+                + displayService.describeEquipment(
+                        hero.getCompatibleEquipmentIds()));
+        output.println("Owned by players: "
+                + displayService.describeHeroOwners(hero.getHeroId()));
     }
 
     private void printEquipment(Equipment item) {
@@ -858,125 +862,27 @@ public final class Main {
     private void printMatchForPlayer(MatchRecord match, Player player) {
         String teamId = detailService.teamIdForPlayerMatch(match, player);
         String opponent = isBlank(teamId)
-                ? displayTeams(match.getTeamAId(), match.getTeamBId())
-                : displayTeam(detailService.opponentTeamId(match, teamId));
+                ? displayService.displayTeams(
+                        match.getTeamAId(), match.getTeamBId())
+                : displayService.displayTeam(
+                        detailService.opponentTeamId(match, teamId));
         String result = isBlank(teamId) ? match.getResult().name()
                 : detailService.resultForTeam(match, teamId);
         output.printf("%s | Opponent: %s | Result: %s | Hero: %s%n",
                 match.getMatchDate(), opponent, result,
-                displayHero(match.getPlayerHeroPickIds()
+                displayService.displayHero(match.getPlayerHeroPickIds()
                         .get(player.getPlayerId())));
-        output.println("Hero picks: " + describePicks(match));
+        output.println("Hero picks: " + displayService.describePicks(match));
     }
 
     private void printMatchForTeam(MatchRecord match, Team team) {
         output.printf("%s | Opponent: %s | Result: %s%n",
                 match.getMatchDate(),
-                displayTeam(detailService.opponentTeamId(
-                        match, team.getTeamId())),
+                displayService.displayTeam(
+                        detailService.opponentTeamId(
+                                match, team.getTeamId())),
                 detailService.resultForTeam(match, team.getTeamId()));
-        output.println("Hero picks: " + describePicks(match));
-    }
-
-    private String describeHeroes(List<String> heroIds) {
-        List<String> descriptions = new ArrayList<>();
-        for (String heroId : heroIds) {
-            descriptions.add(displayHero(heroId));
-        }
-        return joinOrNone(descriptions);
-    }
-
-    private String describeEquipment(List<String> equipmentIds) {
-        List<String> descriptions = new ArrayList<>();
-        for (String equipmentId : equipmentIds) {
-            descriptions.add(displayEquipment(equipmentId));
-        }
-        return joinOrNone(descriptions);
-    }
-
-    private String describePlayers(List<String> playerIds) {
-        List<String> descriptions = new ArrayList<>();
-        for (String playerId : playerIds) {
-            descriptions.add(displayPlayer(dataManager.getPlayerById(playerId)));
-        }
-        return joinOrNone(descriptions);
-    }
-
-    private String describeHeroOwners(String heroId) {
-        List<String> owners = new ArrayList<>();
-        for (Player player : dataManager.getAllPlayers()) {
-            if (player.getOwnedHeroIds().contains(heroId)) {
-                owners.add(displayPlayer(player));
-            }
-        }
-        owners.sort(String.CASE_INSENSITIVE_ORDER);
-        return joinOrNone(owners);
-    }
-
-    private String describePicks(MatchRecord match) {
-        List<Map.Entry<String, String>> picks =
-                new ArrayList<>(match.getPlayerHeroPickIds().entrySet());
-        picks.sort(Comparator.comparing(
-                (Map.Entry<String, String> entry) -> entry.getKey(),
-                String.CASE_INSENSITIVE_ORDER));
-        List<String> descriptions = new ArrayList<>();
-        for (Map.Entry<String, String> pick : picks) {
-            descriptions.add(displayPlayer(dataManager.getPlayerById(pick.getKey()))
-                    + " -> " + displayHero(pick.getValue()));
-        }
-        return joinOrNone(descriptions);
-    }
-
-    private String displayTeam(String teamId) {
-        if (isBlank(teamId)) {
-            return "None";
-        }
-        Team team = dataManager.getTeamById(teamId);
-        if (team == null) {
-            return teamId;
-        }
-        return team.getName() + " (" + team.getTeamId() + ")";
-    }
-
-    private String displayTeams(String firstTeamId, String secondTeamId) {
-        return displayTeam(firstTeamId) + " vs " + displayTeam(secondTeamId);
-    }
-
-    private String displayPlayer(Player player) {
-        if (player == null) {
-            return "Unknown";
-        }
-        return player.getDisplayName() + " (" + player.getPlayerId() + ")";
-    }
-
-    private String displayHero(String heroId) {
-        if (isBlank(heroId)) {
-            return "None";
-        }
-        Hero hero = dataManager.getHeroById(heroId);
-        if (hero == null) {
-            return heroId;
-        }
-        return hero.getName() + " (" + hero.getHeroId() + ")";
-    }
-
-    private String displayEquipment(String equipmentId) {
-        if (isBlank(equipmentId)) {
-            return "None";
-        }
-        Equipment item = dataManager.getEquipmentById(equipmentId);
-        if (item == null) {
-            return equipmentId;
-        }
-        return item.getName() + " (" + item.getEquipmentId() + ")";
-    }
-
-
-    private static String joinOrNone(List<String> values) {
-        if (values.isEmpty()) {
-            return "None";
-        }
-        return String.join(", ", values);
+        output.println("Hero picks: " + displayService.describePicks(match));
     }
 
     private static boolean isBlank(String value) {

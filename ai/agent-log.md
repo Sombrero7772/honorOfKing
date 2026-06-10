@@ -45,3 +45,20 @@
    - `Main.java` reduced from 1050 lines to 985 lines.
    - The menu still owns prompts and formatting; the new service owns reusable
      detail calculations.
+
+## 2026-06-10 - AI Refactor Stage, Second Pass
+
+1. Refactor scope selected.
+   - Kept menu flow and printed line templates unchanged.
+   - Selected lookup-backed display helpers as the next cohesive extraction.
+
+2. Code changes made.
+   - Added `DisplayService`.
+   - Moved entity label resolution, list descriptions, hero owner descriptions,
+     and match pick descriptions out of `Main`.
+   - Added `DisplayServiceTest`.
+
+3. Result.
+   - `Main.java` reduced from 985 lines to 892 lines.
+   - `Main` still controls console output, while `DisplayService` resolves and
+     combines display values.

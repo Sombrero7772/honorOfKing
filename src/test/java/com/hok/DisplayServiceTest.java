@@ -1,0 +1,62 @@
+package com.hok;
+
+import com.hok.model.MatchRecord;
+import com.hok.model.Player;
+import com.hok.service.DisplayService;
+import com.hok.service.GameDataManager;
+import com.hok.util.DataInitializer;
+
+import java.util.Collections;
+
+public final class DisplayServiceTest {
+    private DisplayServiceTest() {
+    }
+
+    public static void main(String[] args) {
+        GameDataManager data = DataInitializer.createDefaultData();
+        DisplayService displayService = new DisplayService(data);
+        Player player = data.getPlayerById("P001");
+
+        check("DragonFire (T001)".equals(displayService.displayTeam("T001")),
+                "team display should include name and ID");
+        check("SkyBlade (P001)".equals(displayService.displayPlayer(player)),
+                "player display should include name and ID");
+        check("Arthur (H001)".equals(displayService.displayHero("H001")),
+                "hero display should include name and ID");
+        check("Shadow Blade (E001)".equals(
+                        displayService.displayEquipment("E001")),
+                "equipment display should include name and ID");
+
+        check("None".equals(displayService.displayTeam("")),
+                "blank IDs should display as none");
+        check("Unknown".equals(displayService.displayPlayer(null)),
+                "missing players should display as unknown");
+        check("H999".equals(displayService.displayHero("H999")),
+                "unknown IDs should remain visible");
+        check("None".equals(displayService.describeHeroes(
+                        Collections.emptyList())),
+                "empty detail lists should display as none");
+
+        check(displayService.describeHeroes(player.getOwnedHeroIds())
+                        .contains("Arthur (H001)"),
+                "owned hero descriptions should resolve hero names");
+        check("MoonTank (P006), SkyBlade (P001)".equals(
+                        displayService.describeHeroOwners("H001")),
+                "hero owners should be sorted by display name");
+
+        MatchRecord match = data.getAllMatchRecords().get(0);
+        String picks = displayService.describePicks(match);
+        check(picks.indexOf("SkyBlade (P001)") < picks.indexOf("RiverMage (P002)"),
+                "match picks should be sorted by player ID");
+        check(picks.contains("SkyBlade (P001) -> Arthur (H001)"),
+                "match picks should resolve player and hero names");
+
+        System.out.println("DisplayServiceTest passed");
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}

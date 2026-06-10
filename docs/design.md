@@ -15,6 +15,8 @@ changes.
 - `RankingService` calculates player rankings and custom scores.
 - `DetailService` calculates detail-view support values, including team average
   level, top player, opponent team, and match result labels.
+- `DisplayService` resolves stored IDs into readable labels and builds display
+  descriptions for lists, hero owners, and match picks.
 - `AccessControlService` enforces edit permissions and validates administrator
   data changes.
 

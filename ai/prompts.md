@@ -51,3 +51,20 @@ structural improvement that is easy to review.
 - Updated `Main` to delegate those calculations to `DetailService`.
 - Added `DetailServiceTest` as a focused regression check for the extracted
   behavior.
+
+## 2026-06-10 - Refactor Agent, Second Pass
+
+### Prompt
+Continue with a second small refactor. Preserve all console output and menu
+behavior while reducing display-related responsibilities in `Main`.
+
+### Refactor Focus
+- Extract ID-to-name resolution and list-description helpers.
+- Keep full output line templates and `PrintStream` calls in `Main`.
+
+### Actions Taken
+- Added `DisplayService` for player, team, hero, and equipment labels.
+- Moved hero lists, equipment lists, team member lists, hero owner lists, and
+  match pick descriptions out of `Main`.
+- Added `DisplayServiceTest` for normal labels, fallback labels, empty lists,
+  owner ordering, and match-pick ordering.

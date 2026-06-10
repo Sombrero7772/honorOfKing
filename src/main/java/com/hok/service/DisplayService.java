@@ -1,0 +1,127 @@
+package com.hok.service;
+
+import com.hok.model.Equipment;
+import com.hok.model.Hero;
+import com.hok.model.MatchRecord;
+import com.hok.model.Player;
+import com.hok.model.Team;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+public final class DisplayService {
+    private final GameDataManager dataManager;
+
+    public DisplayService(GameDataManager dataManager) {
+        this.dataManager = Objects.requireNonNull(
+                dataManager, "dataManager must not be null");
+    }
+
+    public String describeHeroes(List<String> heroIds) {
+        List<String> descriptions = new ArrayList<>();
+        for (String heroId : heroIds) {
+            descriptions.add(displayHero(heroId));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    public String describeEquipment(List<String> equipmentIds) {
+        List<String> descriptions = new ArrayList<>();
+        for (String equipmentId : equipmentIds) {
+            descriptions.add(displayEquipment(equipmentId));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    public String describePlayers(List<String> playerIds) {
+        List<String> descriptions = new ArrayList<>();
+        for (String playerId : playerIds) {
+            descriptions.add(displayPlayer(dataManager.getPlayerById(playerId)));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    public String describeHeroOwners(String heroId) {
+        List<String> owners = new ArrayList<>();
+        for (Player player : dataManager.getAllPlayers()) {
+            if (player.getOwnedHeroIds().contains(heroId)) {
+                owners.add(displayPlayer(player));
+            }
+        }
+        owners.sort(String.CASE_INSENSITIVE_ORDER);
+        return joinOrNone(owners);
+    }
+
+    public String describePicks(MatchRecord match) {
+        Objects.requireNonNull(match, "match must not be null");
+        List<Map.Entry<String, String>> picks =
+                new ArrayList<>(match.getPlayerHeroPickIds().entrySet());
+        picks.sort(Comparator.comparing(
+                (Map.Entry<String, String> entry) -> entry.getKey(),
+                String.CASE_INSENSITIVE_ORDER));
+        List<String> descriptions = new ArrayList<>();
+        for (Map.Entry<String, String> pick : picks) {
+            descriptions.add(displayPlayer(dataManager.getPlayerById(pick.getKey()))
+                    + " -> " + displayHero(pick.getValue()));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    public String displayTeam(String teamId) {
+        if (isBlank(teamId)) {
+            return "None";
+        }
+        Team team = dataManager.getTeamById(teamId);
+        if (team == null) {
+            return teamId;
+        }
+        return team.getName() + " (" + team.getTeamId() + ")";
+    }
+
+    public String displayTeams(String firstTeamId, String secondTeamId) {
+        return displayTeam(firstTeamId) + " vs " + displayTeam(secondTeamId);
+    }
+
+    public String displayPlayer(Player player) {
+        if (player == null) {
+            return "Unknown";
+        }
+        return player.getDisplayName() + " (" + player.getPlayerId() + ")";
+    }
+
+    public String displayHero(String heroId) {
+        if (isBlank(heroId)) {
+            return "None";
+        }
+        Hero hero = dataManager.getHeroById(heroId);
+        if (hero == null) {
+            return heroId;
+        }
+        return hero.getName() + " (" + hero.getHeroId() + ")";
+    }
+
+    public String displayEquipment(String equipmentId) {
+        if (isBlank(equipmentId)) {
+            return "None";
+        }
+        Equipment item = dataManager.getEquipmentById(equipmentId);
+        if (item == null) {
+            return equipmentId;
+        }
+        return item.getName() + " (" + item.getEquipmentId() + ")";
+    }
+
+    private static String joinOrNone(List<String> values) {
+        if (values.isEmpty()) {
+            return "None";
+        }
+        return String.join(", ", values);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+}
