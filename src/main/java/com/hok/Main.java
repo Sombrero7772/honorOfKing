@@ -5,13 +5,13 @@ import com.hok.model.EquipmentType;
 import com.hok.model.Hero;
 import com.hok.model.HeroType;
 import com.hok.model.MatchRecord;
-import com.hok.model.MatchResult;
 import com.hok.model.Person;
 import com.hok.model.Player;
 import com.hok.model.Role;
 import com.hok.model.Team;
 import com.hok.service.AccessControlService;
 import com.hok.service.AuthenticationService;
+import com.hok.service.DetailService;
 import com.hok.service.FileStorageService;
 import com.hok.service.FileStorageService.Reason;
 import com.hok.service.FileStorageService.StorageException;
@@ -43,6 +43,7 @@ public final class Main {
     private final AuthenticationService authenticationService;
     private final SearchService searchService;
     private final RankingService rankingService;
+    private final DetailService detailService;
 
     private Main(InputStream inputStream, PrintStream output, Path dataDirectory) {
         this.input = new InputHelper(inputStream, output);
@@ -53,6 +54,7 @@ public final class Main {
         authenticationService = new AuthenticationService(dataManager);
         searchService = new SearchService(dataManager);
         rankingService = new RankingService(dataManager);
+        detailService = new DetailService(dataManager);
     }
 
     public static void main(String[] args) {
@@ -828,7 +830,8 @@ public final class Main {
                 team.getTeamId(), team.getName(), team.getTotalMatches(),
                 team.getWinRate());
         output.printf("Average level: %.1f | Top player: %s%n",
-                averageLevel(team), displayPlayer(findTopPlayer(team)));
+                detailService.averageLevel(team),
+                displayPlayer(detailService.findTopPlayer(team)));
         output.println("Members: " + describePlayers(team.getMemberPlayerIds()));
     }
 
@@ -853,12 +856,12 @@ public final class Main {
     }
 
     private void printMatchForPlayer(MatchRecord match, Player player) {
-        String teamId = teamIdForPlayerMatch(match, player);
+        String teamId = detailService.teamIdForPlayerMatch(match, player);
         String opponent = isBlank(teamId)
                 ? displayTeams(match.getTeamAId(), match.getTeamBId())
-                : displayTeam(opponentTeamId(match, teamId));
+                : displayTeam(detailService.opponentTeamId(match, teamId));
         String result = isBlank(teamId) ? match.getResult().name()
-                : resultForTeam(match, teamId);
+                : detailService.resultForTeam(match, teamId);
         output.printf("%s | Opponent: %s | Result: %s | Hero: %s%n",
                 match.getMatchDate(), opponent, result,
                 displayHero(match.getPlayerHeroPickIds()
@@ -869,46 +872,10 @@ public final class Main {
     private void printMatchForTeam(MatchRecord match, Team team) {
         output.printf("%s | Opponent: %s | Result: %s%n",
                 match.getMatchDate(),
-                displayTeam(opponentTeamId(match, team.getTeamId())),
-                resultForTeam(match, team.getTeamId()));
+                displayTeam(detailService.opponentTeamId(
+                        match, team.getTeamId())),
+                detailService.resultForTeam(match, team.getTeamId()));
         output.println("Hero picks: " + describePicks(match));
-    }
-
-    private double averageLevel(Team team) {
-        int totalLevel = 0;
-        int memberCount = 0;
-        for (String playerId : team.getMemberPlayerIds()) {
-            Player player = dataManager.getPlayerById(playerId);
-            if (player != null) {
-                totalLevel += player.getLevel();
-                memberCount++;
-            }
-        }
-        if (memberCount == 0) {
-            return 0.0;
-        }
-        return Math.round((totalLevel * 10.0) / memberCount) / 10.0;
-    }
-
-    private Player findTopPlayer(Team team) {
-        Player topPlayer = null;
-        double topScore = 0.0;
-        for (String playerId : team.getMemberPlayerIds()) {
-            Player player = dataManager.getPlayerById(playerId);
-            if (player == null) {
-                continue;
-            }
-            double score = RankingService.calculateCustomScore(player);
-            if (topPlayer == null
-                    || Double.compare(score, topScore) > 0
-                    || (Double.compare(score, topScore) == 0
-                    && player.getPlayerId().compareToIgnoreCase(
-                            topPlayer.getPlayerId()) < 0)) {
-                topPlayer = player;
-                topScore = score;
-            }
-        }
-        return topPlayer;
     }
 
     private String describeHeroes(List<String> heroIds) {
@@ -1004,38 +971,6 @@ public final class Main {
         return item.getName() + " (" + item.getEquipmentId() + ")";
     }
 
-    private String teamIdForPlayerMatch(MatchRecord match, Player player) {
-        if (!isBlank(player.getTeamId())
-                && (player.getTeamId().equals(match.getTeamAId())
-                || player.getTeamId().equals(match.getTeamBId()))) {
-            return player.getTeamId();
-        }
-        return "";
-    }
-
-    private String opponentTeamId(MatchRecord match, String teamId) {
-        if (teamId.equals(match.getTeamAId())) {
-            return match.getTeamBId();
-        }
-        if (teamId.equals(match.getTeamBId())) {
-            return match.getTeamAId();
-        }
-        return "";
-    }
-
-    private String resultForTeam(MatchRecord match, String teamId) {
-        if (match.getResult() == MatchResult.DRAW
-                || match.getResult() == MatchResult.CANCELLED) {
-            return match.getResult().name();
-        }
-        if (teamId.equals(match.getWinnerTeamId())) {
-            return "WIN";
-        }
-        if (match.getTeamAId().equals(teamId) || match.getTeamBId().equals(teamId)) {
-            return "LOSS";
-        }
-        return match.getResult().name();
-    }
 
     private static String joinOrNone(List<String> values) {
         if (values.isEmpty()) {

@@ -32,3 +32,22 @@ high-confidence issues, and record the review evidence.
 - Rejected `NaN` and infinite percentage values in access-control validation.
 - Added regression test coverage for the new search/history functions, menu
   detail output, and invalid percentage validation.
+
+## 2026-06-08 - Refactor Agent
+
+### Prompt
+Start the AI Refactor stage slowly. Keep behavior unchanged and make one small
+structural improvement that is easy to review.
+
+### Refactor Focus
+- `Main.java` had taken on team-statistics and match-result calculations while
+  also handling console input and output.
+- Extract the calculation-oriented methods into a service class so `Main`
+  remains closer to menu orchestration and formatting.
+
+### Actions Taken
+- Added `DetailService` for team average level, top-player selection,
+  player-match team resolution, opponent lookup, and match result labels.
+- Updated `Main` to delegate those calculations to `DetailService`.
+- Added `DetailServiceTest` as a focused regression check for the extracted
+  behavior.

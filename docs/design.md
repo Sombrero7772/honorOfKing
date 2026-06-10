@@ -8,6 +8,16 @@ Administrators also get management menus for players, teams, heroes, and
 equipment. Players get profile viewing, display-name editing, and password
 changes.
 
+## Service Responsibilities
+
+- `SearchService` finds players, teams, heroes, equipment, usage rankings, and
+  match-history lists.
+- `RankingService` calculates player rankings and custom scores.
+- `DetailService` calculates detail-view support values, including team average
+  level, top player, opponent team, and match result labels.
+- `AccessControlService` enforces edit permissions and validates administrator
+  data changes.
+
 ## Detail Output
 
 - Player details include team, level, total matches, win rate, owned heroes, and

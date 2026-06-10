@@ -27,3 +27,21 @@
 4. Remaining verification note.
    - The code should be compiled and all test `main` classes should be run in a
      local JDK environment before final submission.
+
+## 2026-06-08 - AI Refactor Stage, Initial Pass
+
+1. Refactor scope selected.
+   - Kept behavior unchanged.
+   - Avoided moving menu input/output code.
+   - Chose the calculation methods added during Review as the first extraction.
+
+2. Code changes made.
+   - Added `DetailService`.
+   - Moved team average level, top player, player match team, opponent team, and
+     team result calculations out of `Main`.
+   - Added `DetailServiceTest` for the extracted behavior.
+
+3. Result.
+   - `Main.java` reduced from 1050 lines to 985 lines.
+   - The menu still owns prompts and formatting; the new service owns reusable
+     detail calculations.

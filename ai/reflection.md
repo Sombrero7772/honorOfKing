@@ -20,3 +20,17 @@ environment has no Java runtime. Also, match records can be viewed and
 persisted, but the administrator menu does not yet include match CRUD. If "all
 game data" is interpreted to include editing match records, a dedicated match
 management menu should be added.
+
+## AI Refactor Initial Reflection
+
+The first Refactor pass deliberately stayed small. Instead of rewriting the menu
+system, it moved reusable detail calculations into `DetailService`. This keeps
+the console class focused on prompts and printed output while giving team and
+match detail logic a clearer home.
+
+The extracted methods are now easier to test directly. `DetailServiceTest`
+checks the team average, top player, player-team match resolution, opponent
+team lookup, and win/loss labeling that the menu depends on.
+
+Further refactoring can continue later by extracting display formatting or
+management-menu flows, but those moves are larger and should be separate commits.

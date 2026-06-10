@@ -6,6 +6,8 @@
   behavior.
 - `SearchServiceTest`: player, team, hero, and equipment search; equipment usage
   ranking; player and team match-history ordering.
+- `DetailServiceTest`: team average level, top player, player match-team
+  resolution, opponent lookup, and win/loss labels.
 - `RankingServiceTest`: win-rate, level, match-count, custom-score ranking, and
   tied ranks.
 - `InputHelperTest`: invalid input retry behavior.
