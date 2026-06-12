@@ -7,6 +7,7 @@ import com.hok.model.HeroType;
 import com.hok.model.MatchRecord;
 import com.hok.model.Person;
 import com.hok.model.Player;
+import com.hok.model.PlayerHeroLoadout;
 import com.hok.model.Role;
 import com.hok.model.Team;
 import com.hok.service.AccessControlService;
@@ -347,12 +348,11 @@ public final class Main {
         int totalMatches = requiredInt("Total matches: ", 0, Integer.MAX_VALUE);
         int wins = requiredInt("Wins: ", 0, Integer.MAX_VALUE);
         int losses = requiredInt("Losses: ", 0, Integer.MAX_VALUE);
-        List<String> heroIds = csv("Owned hero IDs (comma separated): ");
-        List<String> equipmentIds = csv("Equipment IDs (comma separated): ");
+        List<PlayerHeroLoadout> heroLoadouts = readHeroLoadouts();
 
         Player player = new Player(playerId, username, PasswordHasher.hash(password),
                 displayName, playerId, teamId, level, totalMatches, wins, losses,
-                calculateRate(wins, totalMatches), heroIds, equipmentIds);
+                calculateRate(wins, totalMatches), heroLoadouts);
         accessControlService.createPlayer(admin, player);
         output.println("Player created.");
     }
@@ -366,13 +366,12 @@ public final class Main {
         int totalMatches = requiredInt("Total matches: ", 0, Integer.MAX_VALUE);
         int wins = requiredInt("Wins: ", 0, Integer.MAX_VALUE);
         int losses = requiredInt("Losses: ", 0, Integer.MAX_VALUE);
-        List<String> heroIds = csv("Owned hero IDs (comma separated): ");
-        List<String> equipmentIds = csv("Equipment IDs (comma separated): ");
+        List<PlayerHeroLoadout> heroLoadouts = readHeroLoadouts();
 
         Player replacement = new Player(existing.getId(), existing.getUsername(),
                 existing.getPasswordHash(), displayName, playerId, teamId,
                 level, totalMatches, wins, losses,
-                calculateRate(wins, totalMatches), heroIds, equipmentIds);
+                calculateRate(wins, totalMatches), heroLoadouts);
         accessControlService.updatePlayer(admin, playerId, replacement);
         output.println("Player updated.");
     }
@@ -474,6 +473,23 @@ public final class Main {
         int usage = requiredInt("Usage count: ", 0, Integer.MAX_VALUE);
         return new Equipment(equipmentId, name, type, attack, magic,
                 defense, health, movement, usage);
+    }
+
+    private List<PlayerHeroLoadout> readHeroLoadouts() {
+        List<String> heroIds = csv("Owned hero IDs (comma separated): ");
+        List<PlayerHeroLoadout> loadouts = new ArrayList<>();
+        for (String heroId : heroIds) {
+            Hero hero = requireHero(heroId);
+            List<String> equipmentIds = csv(
+                    "Equipment IDs for " + hero.getName()
+                            + " (comma separated): ");
+            List<Equipment> items = new ArrayList<>();
+            for (String equipmentId : equipmentIds) {
+                items.add(requireEquipment(equipmentId));
+            }
+            loadouts.add(new PlayerHeroLoadout(hero, items));
+        }
+        return loadouts;
     }
 
     private void deleteEquipment(Person admin) {
@@ -820,10 +836,15 @@ public final class Main {
                 player.getPlayerId(), player.getDisplayName(),
                 displayService.displayTeam(player.getTeamId()),
                 player.getLevel(), player.getTotalMatches(), player.getWinRate());
-        output.println("Owned heroes: "
-                + displayService.describeHeroes(player.getOwnedHeroIds()));
-        output.println("Equipped items: "
-                + displayService.describeEquipment(player.getEquippedItemIds()));
+        output.println("Owned heroes and equipment:");
+        if (player.getHeroLoadouts().isEmpty()) {
+            output.println("  None");
+        } else {
+            for (PlayerHeroLoadout loadout : player.getHeroLoadouts()) {
+                output.println("  " + displayService.describeHeroLoadouts(
+                        Collections.singletonList(loadout)));
+            }
+        }
     }
 
     private void printTeam(Team team) {
