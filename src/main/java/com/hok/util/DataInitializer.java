@@ -8,6 +8,7 @@ import com.hok.model.HeroType;
 import com.hok.model.MatchRecord;
 import com.hok.model.MatchResult;
 import com.hok.model.Player;
+import com.hok.model.PlayerHeroLoadout;
 import com.hok.model.Team;
 import com.hok.service.GameDataManager;
 
@@ -83,24 +84,41 @@ public final class DataInitializer {
 
     private static void addTeams(GameDataManager dataManager) {
         dataManager.addTeam("T001", new Team("T001", "DragonFire", list("P001", "P002", "P003", "P004", "P005"), 12, 8, 4, rate(8, 12)));
-        dataManager.addTeam("T002", new Team("T002", "Moonlight", list("P006", "P007", "P008", "P009"), 12, 7, 5, rate(7, 12)));
-        dataManager.addTeam("T003", new Team("T003", "StormPeak", list("P010", "P011", "P012", "P013"), 12, 6, 6, rate(6, 12)));
+        dataManager.addTeam("T002", new Team("T002", "Moonlight", list("P006", "P007", "P008", "P009", "P014"), 12, 7, 5, rate(7, 12)));
+        dataManager.addTeam("T003", new Team("T003", "StormPeak", list("P010", "P011", "P012", "P013", "P015"), 12, 6, 6, rate(6, 12)));
     }
 
     private static void addPlayers(GameDataManager dataManager) {
-        dataManager.addPlayer("P001", player("P001", "player01", "SkyBlade", "T001", 31, 46, 31, 15, list("H001", "H006", "H013"), list("E002", "E008", "E012")));
-        dataManager.addPlayer("P002", player("P002", "player02", "RiverMage", "T001", 28, 40, 25, 15, list("H002", "H007", "H012"), list("E005", "E006", "E020")));
-        dataManager.addPlayer("P003", player("P003", "player03", "ArrowRain", "T001", 30, 44, 30, 14, list("H003", "H009", "H014"), list("E001", "E003", "E011")));
-        dataManager.addPlayer("P004", player("P004", "player04", "SilentStep", "T001", 27, 38, 23, 15, list("H004", "H011", "H008"), list("E001", "E004", "E013")));
-        dataManager.addPlayer("P005", player("P005", "player05", "BrightGuard", "T001", 26, 35, 22, 13, list("H005", "H010", "H012"), list("E015", "E016", "E017")));
-        dataManager.addPlayer("P006", player("P006", "player06", "MoonTank", "T002", 29, 42, 26, 16, list("H001", "H010", "H015"), list("E008", "E009", "E012")));
-        dataManager.addPlayer("P007", player("P007", "player07", "StarMage", "T002", 32, 48, 33, 15, list("H002", "H007", "H015"), list("E005", "E007", "E020")));
-        dataManager.addPlayer("P008", player("P008", "player08", "QuickShot", "T002", 25, 34, 20, 14, list("H003", "H009", "H004"), list("E001", "E002", "E011")));
-        dataManager.addPlayer("P009", player("P009", "player09", "BlueRoam", "T002", 24, 32, 18, 14, list("H005", "H014", "H012"), list("E015", "E017", "E018")));
-        dataManager.addPlayer("P010", player("P010", "player10", "StormFighter", "T003", 30, 43, 27, 16, list("H006", "H008", "H013"), list("E004", "E010", "E019")));
-        dataManager.addPlayer("P011", player("P011", "player11", "CloudAssassin", "T003", 28, 39, 22, 17, list("H004", "H011", "H009"), list("E001", "E013", "E014")));
-        dataManager.addPlayer("P012", player("P012", "player12", "CalmSupport", "T003", 26, 36, 20, 16, list("H005", "H012", "H014"), list("E015", "E016", "E018")));
-        dataManager.addPlayer("P013", player("P013", "player13", "PeakMarksman", "T003", 29, 41, 24, 17, list("H003", "H009", "H002"), list("E002", "E003", "E011")));
+        dataManager.addPlayer("P001", player("P001", "player01", "SkyBlade", "T001", 31, 46, 31, 15,
+                loadouts(loadout(dataManager, "H001", "E008", "E012"), loadout(dataManager, "H006", "E002", "E019"), loadout(dataManager, "H013", "E004", "E010"))));
+        dataManager.addPlayer("P002", player("P002", "player02", "RiverMage", "T001", 28, 40, 25, 15,
+                loadouts(loadout(dataManager, "H002", "E005", "E006"), loadout(dataManager, "H007", "E007", "E020"), loadout(dataManager, "H012", "E015", "E016"))));
+        dataManager.addPlayer("P003", player("P003", "player03", "ArrowRain", "T001", 30, 44, 30, 14,
+                loadouts(loadout(dataManager, "H003", "E001", "E002"), loadout(dataManager, "H009", "E003", "E011"), loadout(dataManager, "H014", "E017", "E018"))));
+        dataManager.addPlayer("P004", player("P004", "player04", "SilentStep", "T001", 27, 38, 23, 15,
+                loadouts(loadout(dataManager, "H004", "E001", "E004"), loadout(dataManager, "H011", "E013", "E014"), loadout(dataManager, "H008", "E012", "E014"))));
+        dataManager.addPlayer("P005", player("P005", "player05", "BrightGuard", "T001", 26, 35, 22, 13,
+                loadouts(loadout(dataManager, "H005", "E015", "E017"), loadout(dataManager, "H010", "E008", "E009"), loadout(dataManager, "H012", "E016", "E020"))));
+        dataManager.addPlayer("P006", player("P006", "player06", "MoonTank", "T002", 29, 42, 26, 16,
+                loadouts(loadout(dataManager, "H001", "E008", "E009"), loadout(dataManager, "H010", "E009", "E017"), loadout(dataManager, "H015", "E007", "E019"))));
+        dataManager.addPlayer("P007", player("P007", "player07", "StarMage", "T002", 32, 48, 33, 15,
+                loadouts(loadout(dataManager, "H002", "E005", "E006"), loadout(dataManager, "H007", "E007", "E020"), loadout(dataManager, "H015", "E008", "E019"))));
+        dataManager.addPlayer("P008", player("P008", "player08", "QuickShot", "T002", 25, 34, 20, 14,
+                loadouts(loadout(dataManager, "H003", "E001", "E002"), loadout(dataManager, "H009", "E003", "E011"), loadout(dataManager, "H004", "E004", "E013"))));
+        dataManager.addPlayer("P009", player("P009", "player09", "BlueRoam", "T002", 24, 32, 18, 14,
+                loadouts(loadout(dataManager, "H005", "E015", "E016"), loadout(dataManager, "H014", "E017", "E018"), loadout(dataManager, "H012", "E016", "E020"))));
+        dataManager.addPlayer("P010", player("P010", "player10", "StormFighter", "T003", 30, 43, 27, 16,
+                loadouts(loadout(dataManager, "H006", "E002", "E019"), loadout(dataManager, "H008", "E004", "E014"), loadout(dataManager, "H013", "E010", "E019"))));
+        dataManager.addPlayer("P011", player("P011", "player11", "CloudAssassin", "T003", 28, 39, 22, 17,
+                loadouts(loadout(dataManager, "H004", "E001", "E004"), loadout(dataManager, "H011", "E013", "E014"), loadout(dataManager, "H009", "E003", "E011"))));
+        dataManager.addPlayer("P012", player("P012", "player12", "CalmSupport", "T003", 26, 36, 20, 16,
+                loadouts(loadout(dataManager, "H005", "E015", "E017"), loadout(dataManager, "H012", "E016", "E020"), loadout(dataManager, "H014", "E017", "E018"))));
+        dataManager.addPlayer("P013", player("P013", "player13", "PeakMarksman", "T003", 29, 41, 24, 17,
+                loadouts(loadout(dataManager, "H003", "E001", "E002"), loadout(dataManager, "H009", "E003", "E011"), loadout(dataManager, "H002", "E005", "E020"))));
+        dataManager.addPlayer("P014", player("P014", "player14", "SilverGuard", "T002", 23, 30, 17, 13,
+                loadouts(loadout(dataManager, "H010", "E008", "E009"), loadout(dataManager, "H006", "E002", "E019"), loadout(dataManager, "H005", "E015", "E017"))));
+        dataManager.addPlayer("P015", player("P015", "player15", "DawnMage", "T003", 25, 33, 19, 14,
+                loadouts(loadout(dataManager, "H002", "E005", "E006"), loadout(dataManager, "H007", "E007", "E020"), loadout(dataManager, "H012", "E016", "E020"))));
     }
 
     private static void addMatchRecords(GameDataManager dataManager) {
@@ -128,13 +146,27 @@ public final class DataInitializer {
 
     private static Player player(String playerId, String username, String displayName,
                                  String teamId, int level, int totalMatches, int wins,
-                                 int losses, List<String> heroIds, List<String> equipmentIds) {
+                                 int losses, List<PlayerHeroLoadout> heroLoadouts) {
         return new Player(playerId, username, PasswordHasher.hash("player123"), displayName, playerId, teamId,
-                level, totalMatches, wins, losses, rate(wins, totalMatches), heroIds, equipmentIds);
+                level, totalMatches, wins, losses, rate(wins, totalMatches), heroLoadouts);
     }
 
     private static List<String> list(String... values) {
         return Arrays.asList(values);
+    }
+
+    private static List<PlayerHeroLoadout> loadouts(
+            PlayerHeroLoadout... loadouts) {
+        return Arrays.asList(loadouts);
+    }
+
+    private static PlayerHeroLoadout loadout(
+            GameDataManager dataManager, String heroId, String... equipmentIds) {
+        List<Equipment> items = new java.util.ArrayList<>();
+        for (String equipmentId : equipmentIds) {
+            items.add(dataManager.getEquipmentById(equipmentId));
+        }
+        return new PlayerHeroLoadout(dataManager.getHeroById(heroId), items);
     }
 
     private static Map<String, String> picks(String... values) {
@@ -157,11 +189,33 @@ public final class DataInitializer {
 
     private static void validateDefaultData(GameDataManager dataManager) {
         if (dataManager.getTeamCount() < 3
-                || dataManager.getPlayerCount() < 13
+                || dataManager.getPlayerCount() < 10
                 || dataManager.getHeroCount() < 15
                 || dataManager.getEquipmentCount() < 20
                 || dataManager.getMatchRecordCount() < 10) {
             throw new IllegalStateException("default data does not meet project minimums");
+        }
+
+        for (Team team : dataManager.getAllTeams()) {
+            if (team.getMemberPlayerIds().size() < 5) {
+                throw new IllegalStateException("team " + team.getTeamId()
+                        + " must contain at least 5 players");
+            }
+            for (String playerId : team.getMemberPlayerIds()) {
+                Player player = dataManager.getPlayerById(playerId);
+                if (player == null || !team.getTeamId().equals(player.getTeamId())) {
+                    throw new IllegalStateException("inconsistent team membership for player "
+                            + playerId);
+                }
+            }
+        }
+
+        for (Player player : dataManager.getAllPlayers()) {
+            Team team = dataManager.getTeamById(player.getTeamId());
+            if (team == null || !team.getMemberPlayerIds().contains(player.getPlayerId())) {
+                throw new IllegalStateException("player " + player.getPlayerId()
+                        + " is not listed in team " + player.getTeamId());
+            }
         }
     }
 }

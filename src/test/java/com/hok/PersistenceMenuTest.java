@@ -21,7 +21,7 @@ public final class PersistenceMenuTest {
 
         run("0\n", dataDirectory);
         GameDataManager initial = new FileStorageService(dataDirectory).load();
-        check(initial.getPlayerCount() == 13,
+        check(initial.getPlayerCount() == 15,
                 "first startup should save the default data");
 
         String commands = String.join("\n",
@@ -59,7 +59,7 @@ public final class PersistenceMenuTest {
                 "corrupt data should be backed up before recovery");
 
         GameDataManager recovered = storage.load();
-        check(recovered.getPlayerCount() == 13,
+        check(recovered.getPlayerCount() == 15,
                 "startup should restore valid default data after corruption");
     }
 
