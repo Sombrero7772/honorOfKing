@@ -25,6 +25,9 @@ public final class DetailServiceTest {
         Player player = data.getPlayerById("P001");
         check("T001".equals(detailService.teamIdForPlayerMatch(match, player)),
                 "player match team should come from the player's team");
+        player.setTeamId("T003");
+        check("T001".equals(detailService.teamIdForPlayerMatch(match, player)),
+                "historical match team should survive a later transfer");
         check("T002".equals(detailService.opponentTeamId(match, "T001")),
                 "opponent should be the other participating team");
         check("WIN".equals(detailService.resultForTeam(match, "T001")),

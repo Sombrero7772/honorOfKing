@@ -5,6 +5,7 @@ import com.hok.model.Equipment;
 import com.hok.model.Hero;
 import com.hok.model.MatchRecord;
 import com.hok.model.Player;
+import com.hok.model.PlayerHeroLoadout;
 import com.hok.model.Team;
 
 import java.util.ArrayList;
@@ -53,7 +54,12 @@ public class GameDataManager {
     }
 
     public void addMatchRecord(MatchRecord matchRecord) {
-        matchRecords.add(requireItem(matchRecord, "matchRecord"));
+        MatchRecord item = requireItem(matchRecord, "matchRecord");
+        if (getMatchRecordById(item.getMatchId()) != null) {
+            throw new IllegalArgumentException(
+                    "match ID already exists: " + item.getMatchId());
+        }
+        matchRecords.add(item);
     }
 
     public void updatePlayer(String playerId, Player player) {
@@ -72,6 +78,19 @@ public class GameDataManager {
         replaceExisting(equipment, equipmentId, item, "equipment");
     }
 
+    public void updateMatchRecord(String matchId, MatchRecord matchRecord) {
+        String normalizedId = requireId(matchId);
+        MatchRecord item = requireItem(matchRecord, "matchRecord");
+        for (int index = 0; index < matchRecords.size(); index++) {
+            if (normalizedId.equals(matchRecords.get(index).getMatchId())) {
+                matchRecords.set(index, item);
+                return;
+            }
+        }
+        throw new IllegalArgumentException(
+                "match ID does not exist: " + normalizedId);
+    }
+
     public Player removePlayer(String playerId) {
         return players.remove(requireId(playerId));
     }
@@ -86,6 +105,16 @@ public class GameDataManager {
 
     public Equipment removeEquipment(String equipmentId) {
         return equipment.remove(requireId(equipmentId));
+    }
+
+    public MatchRecord removeMatchRecord(String matchId) {
+        String normalizedId = requireId(matchId);
+        for (int index = 0; index < matchRecords.size(); index++) {
+            if (normalizedId.equals(matchRecords.get(index).getMatchId())) {
+                return matchRecords.remove(index);
+            }
+        }
+        return null;
     }
 
     public Admin getAdminById(String adminId) {
@@ -106,6 +135,18 @@ public class GameDataManager {
 
     public Equipment getEquipmentById(String equipmentId) {
         return equipment.get(equipmentId);
+    }
+
+    public MatchRecord getMatchRecordById(String matchId) {
+        if (matchId == null) {
+            return null;
+        }
+        for (MatchRecord matchRecord : matchRecords) {
+            if (matchId.equals(matchRecord.getMatchId())) {
+                return matchRecord;
+            }
+        }
+        return null;
     }
 
     public Collection<Admin> getAllAdmins() {
@@ -174,6 +215,22 @@ public class GameDataManager {
 
     public int getMatchRecordCount() {
         return matchRecords.size();
+    }
+
+    public void refreshEquipmentUsageCounts() {
+        for (Equipment item : equipment.values()) {
+            item.setUsageCount(0);
+        }
+        for (Player player : players.values()) {
+            for (PlayerHeroLoadout loadout : player.getHeroLoadouts()) {
+                for (Equipment item : loadout.getEquipment()) {
+                    Equipment stored = equipment.get(item.getEquipmentId());
+                    if (stored != null) {
+                        stored.setUsageCount(stored.getUsageCount() + 1);
+                    }
+                }
+            }
+        }
     }
 
     public void clear() {

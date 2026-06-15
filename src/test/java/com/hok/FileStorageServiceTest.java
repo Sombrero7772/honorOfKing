@@ -19,6 +19,7 @@ public final class FileStorageServiceTest {
         testRoundTrip();
         testMissingData();
         testCorruptData();
+        testInvalidRelationships();
         testWriteFailure();
         testBackup();
         System.out.println("FileStorageServiceTest passed");
@@ -56,6 +57,17 @@ public final class FileStorageServiceTest {
                         .equals(original.getAllMatchRecords().get(0)
                                 .getPlayerHeroPickIds()),
                 "match picks should be preserved");
+        check(loaded.getAllMatchRecords().get(0).getPlayerTeamIds()
+                        .equals(original.getAllMatchRecords().get(0)
+                                .getPlayerTeamIds()),
+                "historical match teams should be preserved");
+        check(loaded.getPlayerById("P001").getHeroLoadouts().get(0).getHero()
+                        == loaded.getHeroById("H001"),
+                "loaded player loadouts should reference loaded hero objects");
+        check(loaded.getPlayerById("P001").getHeroLoadouts().get(0)
+                        .getEquipment().get(0)
+                        == loaded.getEquipmentById("E008"),
+                "loaded hero equipment should reference loaded equipment objects");
     }
 
     private static void testMissingData() throws IOException {
@@ -95,6 +107,21 @@ public final class FileStorageServiceTest {
         }
     }
 
+    private static void testInvalidRelationships() throws IOException {
+        Path directory = Files.createTempDirectory("hok-storage-invalid")
+                .resolve("data");
+        FileStorageService storage = new FileStorageService(directory);
+
+        GameDataManager invalidHash = DataInitializer.createDefaultData();
+        invalidHash.getAdminById("A001").setPasswordHash("broken");
+        expectSaveReason(storage, invalidHash, Reason.INVALID_DATA);
+
+        GameDataManager smallTeam = DataInitializer.createDefaultData();
+        smallTeam.getTeamById("T001").setMemberPlayerIds(
+                java.util.Arrays.asList("P001", "P002", "P003", "P004"));
+        expectSaveReason(storage, smallTeam, Reason.INVALID_DATA);
+    }
+
     private static void testBackup() throws IOException {
         Path directory = Files.createTempDirectory("hok-storage-backup")
                 .resolve("data");
@@ -116,6 +143,19 @@ public final class FileStorageServiceTest {
         } catch (StorageException exception) {
             check(exception.getReason() == expectedReason,
                     "unexpected storage error reason");
+        }
+    }
+
+    private static void expectSaveReason(
+            FileStorageService storage, GameDataManager data,
+            Reason expectedReason) {
+        try {
+            storage.save(data);
+            throw new AssertionError(
+                    "expected storage error: " + expectedReason);
+        } catch (StorageException exception) {
+            check(exception.getReason() == expectedReason,
+                    "unexpected save error reason");
         }
     }
 

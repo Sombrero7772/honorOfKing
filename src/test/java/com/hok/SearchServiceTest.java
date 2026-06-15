@@ -22,9 +22,11 @@ public final class SearchServiceTest {
         check("E001".equals(searchService.searchEquipment("shadow").get(0)
                         .getEquipmentId()),
                 "equipment search should find a name");
-        check("E011".equals(searchService.rankEquipmentByUsage().get(0)
+        check("E020".equals(searchService.rankEquipmentByUsage().get(0)
                         .getEquipmentId()),
-                "equipment usage ranking should sort by usage count");
+                "equipment ranking should derive usage from player loadouts");
+        check(searchService.rankEquipmentByUsage().get(0).getUsageCount() == 8,
+                "derived equipment usage should match loadout references");
         check("M010".equals(searchService.findMatchesForPlayer("P001").get(0)
                         .getMatchId()),
                 "player match history should be sorted by recent date");

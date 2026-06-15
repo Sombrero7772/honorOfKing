@@ -32,25 +32,38 @@ public final class PasswordHasher {
     }
 
     public static boolean verify(String password, String storedHash) {
-        if (password == null || storedHash == null) {
+        if (password == null || !isValidHash(storedHash)) {
             return false;
         }
 
         String[] parts = storedHash.split("\\$", -1);
-        if (parts.length != 4 || !PREFIX.equals(parts[0])) {
-            return false;
-        }
-
         try {
             int iterations = Integer.parseInt(parts[1]);
-            if (iterations <= 0) {
-                return false;
-            }
-
             byte[] salt = Base64.getDecoder().decode(parts[2]);
             byte[] expectedKey = Base64.getDecoder().decode(parts[3]);
             byte[] actualKey = deriveKey(password, salt, iterations);
             return MessageDigest.isEqual(expectedKey, actualKey);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    public static boolean isValidHash(String storedHash) {
+        if (storedHash == null) {
+            return false;
+        }
+        String[] parts = storedHash.split("\\$", -1);
+        if (parts.length != 4 || !PREFIX.equals(parts[0])) {
+            return false;
+        }
+        try {
+            int iterations = Integer.parseInt(parts[1]);
+            if (iterations < 10_000 || iterations > 1_000_000) {
+                return false;
+            }
+            byte[] salt = Base64.getDecoder().decode(parts[2]);
+            byte[] key = Base64.getDecoder().decode(parts[3]);
+            return salt.length >= SALT_BYTES && key.length == KEY_BITS / 8;
         } catch (IllegalArgumentException exception) {
             return false;
         }

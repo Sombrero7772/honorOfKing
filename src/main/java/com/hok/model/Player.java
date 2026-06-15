@@ -14,18 +14,16 @@ public class Player extends Person implements Searchable {
     private int wins;
     private int losses;
     private double winRate;
-    private List<String> ownedHeroIds;
-    private List<String> equippedItemIds;
+    private List<PlayerHeroLoadout> heroLoadouts;
 
     public Player() {
-        ownedHeroIds = new ArrayList<>();
-        equippedItemIds = new ArrayList<>();
+        heroLoadouts = new ArrayList<>();
     }
 
     public Player(String id, String username, String passwordHash, String displayName,
                   String playerId, String teamId, int level, int totalMatches,
-                  int wins, int losses, double winRate, List<String> ownedHeroIds,
-                  List<String> equippedItemIds) {
+                  int wins, int losses, double winRate,
+                  List<PlayerHeroLoadout> heroLoadouts) {
         super(id, username, passwordHash, displayName, Role.PLAYER);
         this.playerId = playerId;
         this.teamId = teamId;
@@ -34,8 +32,7 @@ public class Player extends Person implements Searchable {
         this.wins = wins;
         this.losses = losses;
         this.winRate = winRate;
-        setOwnedHeroIds(ownedHeroIds);
-        setEquippedItemIds(equippedItemIds);
+        setHeroLoadouts(heroLoadouts);
     }
 
     public String getPlayerId() {
@@ -95,19 +92,19 @@ public class Player extends Person implements Searchable {
     }
 
     public List<String> getOwnedHeroIds() {
-        return Collections.unmodifiableList(ownedHeroIds);
+        List<String> heroIds = new ArrayList<>();
+        for (PlayerHeroLoadout loadout : heroLoadouts) {
+            heroIds.add(loadout.getHero().getHeroId());
+        }
+        return Collections.unmodifiableList(heroIds);
     }
 
-    public void setOwnedHeroIds(List<String> ownedHeroIds) {
-        this.ownedHeroIds = copyList(ownedHeroIds);
+    public List<PlayerHeroLoadout> getHeroLoadouts() {
+        return Collections.unmodifiableList(heroLoadouts);
     }
 
-    public List<String> getEquippedItemIds() {
-        return Collections.unmodifiableList(equippedItemIds);
-    }
-
-    public void setEquippedItemIds(List<String> equippedItemIds) {
-        this.equippedItemIds = copyList(equippedItemIds);
+    public void setHeroLoadouts(List<PlayerHeroLoadout> heroLoadouts) {
+        this.heroLoadouts = copyLoadouts(heroLoadouts);
     }
 
     @Override
@@ -115,10 +112,19 @@ public class Player extends Person implements Searchable {
         return TextSupport.matchesAny(keyword, playerId, getDisplayName(), getUsername());
     }
 
-    private static List<String> copyList(List<String> source) {
+    private static List<PlayerHeroLoadout> copyLoadouts(
+            List<PlayerHeroLoadout> source) {
         if (source == null) {
             return new ArrayList<>();
         }
-        return new ArrayList<>(source);
+        List<PlayerHeroLoadout> copy = new ArrayList<>();
+        for (PlayerHeroLoadout loadout : source) {
+            if (loadout == null) {
+                throw new IllegalArgumentException(
+                        "hero loadout must not be null");
+            }
+            copy.add(loadout);
+        }
+        return copy;
     }
 }

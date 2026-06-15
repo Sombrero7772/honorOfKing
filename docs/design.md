@@ -4,9 +4,9 @@
 
 The console has common options for player search, team search, hero search,
 player leaderboard, equipment lookup and usage ranking, and match history.
-Administrators also get management menus for players, teams, heroes, and
-equipment. Players get profile viewing, display-name editing, and password
-changes.
+Administrators also get management menus for players, teams, heroes,
+equipment, and match records. Players get profile viewing, display-name
+editing, and password changes.
 
 ## Service Responsibilities
 
@@ -28,17 +28,20 @@ changes.
   player, and member list.
 - Hero details include type, health, attack, defense, difficulty, compatible
   equipment, and owning players.
-- Match history includes date, opponent, result, and hero picks.
+- Match history includes date, opponent, result, hero picks, and the player's
+  historical team assignment so later transfers do not alter old results.
 
 ## Ranking Formulas
 
 - Player custom score = `winRate * 0.60 + level * 0.25 + totalMatches * 0.15`.
-- Equipment usage ranking sorts equipment by `usageCount` from highest to
-  lowest. Equal usage counts share the same rank, and the next item continues
-  after the tied positions.
+- Equipment usage is recalculated from all player hero loadouts. The ranking
+  sorts that derived count from highest to lowest. Equal usage counts share the
+  same rank, and the next item continues after the tied positions.
 
 ## Persistence
 
 The storage layer saves admins, players, teams, heroes, equipment, and matches
-as CSV files. Data is validated before loading and before saving. Corrupt or
-incomplete saved data is backed up before default data is restored.
+as CSV files. Data is validated before loading and before saving. All files are
+written to a staging directory and committed with one directory swap. Corrupt
+or incomplete saved data is backed up before default data is restored, and a
+failed backup prevents the existing files from being overwritten.

@@ -39,6 +39,7 @@ public class SearchService {
     }
 
     public List<Equipment> rankEquipmentByUsage() {
+        dataManager.refreshEquipmentUsageCounts();
         List<Equipment> ranked = new ArrayList<>(dataManager.getAllEquipment());
         ranked.sort(Comparator.comparingInt(Equipment::getUsageCount)
                 .reversed()

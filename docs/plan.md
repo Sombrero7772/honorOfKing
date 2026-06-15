@@ -8,7 +8,8 @@ Build a console-based Java information management system for Honor of Kings that
 - Equipment statistics: rank equipment by usage count and explain the formula in documentation.
 - Match history: show recent matches for a player or team with opponent, date, result, and hero picks.
 - Leaderboard: rank players by win rate, level, match count, or custom score with tie handling.
-- Data management: admin users manage all game data; players can only edit their own profile fields.
+- Data management: admin users manage players, teams, heroes, equipment, and
+  match records; players can only edit their own profile fields.
 - Authentication: simple username/password login with Admin and Player roles.
 
 # Java Concepts Used
@@ -50,7 +51,8 @@ Text draft:
 `GameDataManager` aggregates all model classes
 
 # Data Design
-- Initial dataset includes at least 3 teams, 13 players, 15 heroes, 20 equipment items, and 10 match records.
+- Initial dataset includes at least 3 teams, 15 players, 15 heroes,
+  20 equipment items, and 10 match records. Every team has at least 5 players.
 - Default data is created in code first.
 - Persistent storage uses CSV-style flat files in the `data/` folder.
 

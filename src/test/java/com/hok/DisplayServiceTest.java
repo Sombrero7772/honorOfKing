@@ -40,6 +40,11 @@ public final class DisplayServiceTest {
         check(displayService.describeHeroes(player.getOwnedHeroIds())
                         .contains("Arthur (H001)"),
                 "owned hero descriptions should resolve hero names");
+        String loadouts =
+                displayService.describeHeroLoadouts(player.getHeroLoadouts());
+        check(loadouts.contains(
+                        "Arthur (H001): Guardian Armor (E008)"),
+                "player loadouts should display equipment for each hero");
         check("MoonTank (P006), SkyBlade (P001)".equals(
                         displayService.describeHeroOwners("H001")),
                 "hero owners should be sorted by display name");

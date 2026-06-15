@@ -5,7 +5,10 @@ import com.hok.model.Equipment;
 import com.hok.model.EquipmentType;
 import com.hok.model.Hero;
 import com.hok.model.HeroType;
+import com.hok.model.MatchRecord;
+import com.hok.model.MatchResult;
 import com.hok.model.Player;
+import com.hok.model.PlayerHeroLoadout;
 import com.hok.model.Role;
 import com.hok.model.Team;
 import com.hok.service.AccessControlService;
@@ -13,7 +16,11 @@ import com.hok.service.GameDataManager;
 import com.hok.util.DataInitializer;
 import com.hok.util.PasswordHasher;
 
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class AccessControlServiceTest {
     private AccessControlServiceTest() {
@@ -21,6 +28,7 @@ public final class AccessControlServiceTest {
 
     public static void main(String[] args) {
         testAdministratorDataManagement();
+        testMatchRecordManagement();
         testPlayerProfilePermissions();
         testValidationAndDeniedAccess();
         System.out.println("AccessControlServiceTest passed");
@@ -55,32 +63,86 @@ public final class AccessControlServiceTest {
         check(!data.hasHero("H900"),
                 "administrator should delete unreferenced heroes");
 
-        Team team = new Team("T900", "Test Team", Collections.emptyList(),
+        for (int index = 1; index <= 5; index++) {
+            String playerId = "P90" + index;
+            access.createPlayer(admin, new Player(
+                    playerId, "player90" + index,
+                    PasswordHasher.hash("secret90" + index),
+                    "Test Player " + index, playerId, "",
+                    1, 0, 0, 0, 0.0, Collections.emptyList()));
+        }
+        Team team = new Team("T900", "Test Team",
+                Arrays.asList("P901", "P902", "P903", "P904", "P905"),
                 0, 0, 0, 0.0);
         access.createTeam(admin, team);
         access.updateTeam(admin, "T900", new Team(
-                "T900", "Updated Team", Collections.emptyList(),
+                "T900", "Updated Team",
+                Arrays.asList("P901", "P902", "P903", "P904", "P905"),
                 0, 0, 0, 0.0));
         check("Updated Team".equals(data.getTeamById("T900").getName()),
                 "administrator should update teams");
         access.deleteTeam(admin, "T900");
         check(!data.hasTeam("T900"),
                 "administrator should delete unreferenced teams");
+        for (int index = 1; index <= 5; index++) {
+            access.deletePlayer(admin, "P90" + index);
+        }
 
         Player player = new Player("P900", "player900",
                 PasswordHasher.hash("secret900"), "Test Player",
                 "P900", "", 1, 0, 0, 0, 0.0,
-                Collections.emptyList(), Collections.emptyList());
+                Collections.emptyList());
         access.createPlayer(admin, player);
         access.updatePlayer(admin, "P900", new Player(
                 "P900", "player900", player.getPasswordHash(), "Updated Player",
                 "P900", "", 2, 0, 0, 0, 0.0,
-                Collections.emptyList(), Collections.emptyList()));
+                Collections.emptyList()));
         check("Updated Player".equals(data.getPlayerById("P900").getDisplayName()),
                 "administrator should update players");
         access.deletePlayer(admin, "P900");
         check(!data.hasPlayer("P900"),
                 "administrator should delete unreferenced players");
+    }
+
+    private static void testMatchRecordManagement() {
+        GameDataManager data = DataInitializer.createDefaultData();
+        AccessControlService access = new AccessControlService(data);
+        Admin admin = data.getAdminById("A001");
+
+        Map<String, String> picks = new LinkedHashMap<>();
+        picks.put("P001", "H001");
+        picks.put("P006", "H001");
+        Map<String, String> playerTeams = new LinkedHashMap<>();
+        playerTeams.put("P001", "T001");
+        playerTeams.put("P006", "T002");
+        MatchRecord match = new MatchRecord(
+                "M900", LocalDate.of(2026, 6, 15),
+                "T001", "T002", "T001", MatchResult.WIN,
+                picks, playerTeams);
+
+        access.createMatchRecord(admin, match);
+        check(data.getMatchRecordById("M900") == match,
+                "administrator should create match records");
+
+        MatchRecord replacement = new MatchRecord(
+                "M900", LocalDate.of(2026, 6, 16),
+                "T001", "T002", "", MatchResult.DRAW,
+                picks, playerTeams);
+        access.updateMatchRecord(admin, "M900", replacement);
+        check(data.getMatchRecordById("M900").getResult() == MatchResult.DRAW,
+                "administrator should update match records");
+
+        access.deleteMatchRecord(admin, "M900");
+        check(data.getMatchRecordById("M900") == null,
+                "administrator should delete match records");
+
+        Map<String, String> invalidPicks = new LinkedHashMap<>();
+        invalidPicks.put("P001", "H015");
+        invalidPicks.put("P006", "H001");
+        expectIllegal(() -> access.createMatchRecord(admin, new MatchRecord(
+                "M901", LocalDate.of(2026, 6, 15),
+                "T001", "T002", "T001", MatchResult.WIN,
+                invalidPicks, playerTeams)));
     }
 
     private static void testPlayerProfilePermissions() {
@@ -123,9 +185,30 @@ public final class AccessControlServiceTest {
                 "H900", "Invalid Hero", HeroType.MAGE,
                 1000, 100, 50, 3, Collections.singletonList("E999"))));
 
+        expectIllegal(() -> access.createPlayer(admin, new Player(
+                "P900", "player900", PasswordHasher.hash("secret900"),
+                "Invalid Loadout", "P900", "", 1, 0, 0, 0, 0.0,
+                Collections.singletonList(new PlayerHeroLoadout(
+                        data.getHeroById("H001"),
+                        Collections.singletonList(
+                                data.getEquipmentById("E001")))))));
+
         expectIllegal(() -> access.createTeam(admin, new Team(
                 "T900", "Invalid Rate", Collections.emptyList(),
                 0, 0, 0, Double.NaN)));
+
+        expectIllegal(() -> access.createTeam(admin, new Team(
+                "T901", "Too Small", Collections.singletonList("P001"),
+                0, 0, 0, 0.0)));
+
+        Player existing = data.getPlayerById("P001");
+        expectIllegal(() -> access.updatePlayer(admin, "P001", new Player(
+                existing.getId(), existing.getUsername(),
+                existing.getPasswordHash(), existing.getDisplayName(),
+                existing.getPlayerId(), "", existing.getLevel(),
+                existing.getTotalMatches(), existing.getWins(),
+                existing.getLosses(), existing.getWinRate(),
+                existing.getHeroLoadouts())));
     }
 
     private static void expectSecurity(Action action) {

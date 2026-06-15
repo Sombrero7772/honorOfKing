@@ -3,8 +3,10 @@ package com.hok.service;
 import com.hok.model.Equipment;
 import com.hok.model.Hero;
 import com.hok.model.MatchRecord;
+import com.hok.model.MatchResult;
 import com.hok.model.Person;
 import com.hok.model.Player;
+import com.hok.model.PlayerHeroLoadout;
 import com.hok.model.Role;
 import com.hok.model.Team;
 import com.hok.util.PasswordHasher;
@@ -12,10 +14,14 @@ import com.hok.util.PasswordHasher;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
 public final class AccessControlService {
+    private static final int MINIMUM_TEAM_COUNT = 3;
+    private static final int MINIMUM_PLAYERS_PER_TEAM = 5;
+
     private final GameDataManager dataManager;
 
     public AccessControlService(GameDataManager dataManager) {
@@ -28,6 +34,7 @@ public final class AccessControlService {
         validatePlayer(player, null);
         dataManager.addPlayer(player.getPlayerId(), player);
         synchronizePlayerTeam(null, player);
+        dataManager.refreshEquipmentUsageCounts();
     }
 
     public void updatePlayer(Person actor, String playerId, Player player) {
@@ -35,8 +42,10 @@ public final class AccessControlService {
         Player existing = requireExistingPlayer(playerId);
         requireSameId(playerId, player == null ? null : player.getPlayerId(), "player");
         validatePlayer(player, playerId);
+        validatePlayerTeamChange(existing, player);
         synchronizePlayerTeam(existing, player);
         dataManager.updatePlayer(playerId, player);
+        dataManager.refreshEquipmentUsageCounts();
     }
 
     public void deletePlayer(Person actor, String playerId) {
@@ -48,13 +57,16 @@ public final class AccessControlService {
                         "player is referenced by match: " + match.getMatchId());
             }
         }
+        ensurePlayerCanLeaveTeam(player);
         removePlayerFromTeam(player);
         dataManager.removePlayer(playerId);
+        dataManager.refreshEquipmentUsageCounts();
     }
 
     public void createTeam(Person actor, Team team) {
         requireAdmin(actor);
         validateTeam(team);
+        validatePlayersMovingToTeam(team);
         dataManager.addTeam(team.getTeamId(), team);
         synchronizeTeamMembers(null, team);
     }
@@ -64,6 +76,7 @@ public final class AccessControlService {
         Team existing = requireExistingTeam(teamId);
         requireSameId(teamId, team == null ? null : team.getTeamId(), "team");
         validateTeam(team);
+        validatePlayersMovingToTeam(team);
         synchronizeTeamMembers(existing, team);
         dataManager.updateTeam(teamId, team);
     }
@@ -71,6 +84,10 @@ public final class AccessControlService {
     public void deleteTeam(Person actor, String teamId) {
         requireAdmin(actor);
         Team team = requireExistingTeam(teamId);
+        if (dataManager.getTeamCount() <= MINIMUM_TEAM_COUNT) {
+            throw new IllegalArgumentException(
+                    "at least " + MINIMUM_TEAM_COUNT + " teams are required");
+        }
         for (MatchRecord match : dataManager.getAllMatchRecords()) {
             if (teamId.equals(match.getTeamAId()) || teamId.equals(match.getTeamBId())) {
                 throw new IllegalArgumentException(
@@ -96,7 +113,9 @@ public final class AccessControlService {
         requireExistingHero(heroId);
         requireSameId(heroId, hero == null ? null : hero.getHeroId(), "hero");
         validateHero(hero);
+        validateExistingLoadoutsForHeroReplacement(heroId, hero);
         dataManager.updateHero(heroId, hero);
+        replaceHeroReferences(heroId, hero);
     }
 
     public void deleteHero(Person actor, String heroId) {
@@ -131,15 +150,21 @@ public final class AccessControlService {
                 equipment == null ? null : equipment.getEquipmentId(), "equipment");
         validateEquipment(equipment);
         dataManager.updateEquipment(equipmentId, equipment);
+        replaceEquipmentReferences(equipmentId, equipment);
     }
 
     public void deleteEquipment(Person actor, String equipmentId) {
         requireAdmin(actor);
         requireExistingEquipment(equipmentId);
         for (Player player : dataManager.getAllPlayers()) {
-            if (player.getEquippedItemIds().contains(equipmentId)) {
-                throw new IllegalArgumentException(
-                        "equipment is used by player: " + player.getPlayerId());
+            for (PlayerHeroLoadout loadout : player.getHeroLoadouts()) {
+                for (Equipment item : loadout.getEquipment()) {
+                    if (equipmentId.equals(item.getEquipmentId())) {
+                        throw new IllegalArgumentException(
+                                "equipment is used by player: "
+                                        + player.getPlayerId());
+                    }
+                }
             }
         }
         for (Hero hero : dataManager.getAllHeroes()) {
@@ -149,6 +174,28 @@ public final class AccessControlService {
             }
         }
         dataManager.removeEquipment(equipmentId);
+    }
+
+    public void createMatchRecord(Person actor, MatchRecord matchRecord) {
+        requireAdmin(actor);
+        validateMatchRecord(matchRecord, null);
+        dataManager.addMatchRecord(matchRecord);
+    }
+
+    public void updateMatchRecord(
+            Person actor, String matchId, MatchRecord matchRecord) {
+        requireAdmin(actor);
+        requireExistingMatchRecord(matchId);
+        requireSameId(matchId,
+                matchRecord == null ? null : matchRecord.getMatchId(), "match");
+        validateMatchRecord(matchRecord, matchId);
+        dataManager.updateMatchRecord(matchId, matchRecord);
+    }
+
+    public void deleteMatchRecord(Person actor, String matchId) {
+        requireAdmin(actor);
+        requireExistingMatchRecord(matchId);
+        dataManager.removeMatchRecord(matchId);
     }
 
     public void updatePlayerDisplayName(
@@ -180,7 +227,9 @@ public final class AccessControlService {
         requireText(player.getPlayerId(), "player ID");
         requireText(player.getUsername(), "username");
         requireText(player.getDisplayName(), "display name");
-        requireText(player.getPasswordHash(), "password hash");
+        if (!PasswordHasher.isValidHash(player.getPasswordHash())) {
+            throw new IllegalArgumentException("password hash is invalid");
+        }
         requireNonNegative(player.getLevel(), "level");
         requireNonNegative(player.getTotalMatches(), "total matches");
         requireNonNegative(player.getWins(), "wins");
@@ -196,16 +245,31 @@ public final class AccessControlService {
             throw new IllegalArgumentException(
                     "team ID does not exist: " + player.getTeamId());
         }
-        validateReferences(player.getOwnedHeroIds(), "hero",
-                dataManager::hasHero);
-        validateReferences(player.getEquippedItemIds(), "equipment",
-                dataManager::hasEquipment);
+        validateHeroLoadouts(player.getHeroLoadouts());
+        if (currentPlayerId != null) {
+            for (MatchRecord match : dataManager.getAllMatchRecords()) {
+                String historicalHeroId =
+                        match.getPlayerHeroPickIds().get(currentPlayerId);
+                if (historicalHeroId != null
+                        && !player.getOwnedHeroIds().contains(historicalHeroId)) {
+                    throw new IllegalArgumentException(
+                            "player must retain hero used in match "
+                                    + match.getMatchId() + ": "
+                                    + historicalHeroId);
+                }
+            }
+        }
     }
 
     private void validateTeam(Team team) {
         Objects.requireNonNull(team, "team must not be null");
         requireText(team.getTeamId(), "team ID");
         requireText(team.getName(), "team name");
+        if (team.getMemberPlayerIds().size() < MINIMUM_PLAYERS_PER_TEAM) {
+            throw new IllegalArgumentException(
+                    "team must contain at least "
+                            + MINIMUM_PLAYERS_PER_TEAM + " players");
+        }
         requireNonNegative(team.getTotalMatches(), "total matches");
         requireNonNegative(team.getWins(), "wins");
         requireNonNegative(team.getLosses(), "losses");
@@ -244,6 +308,236 @@ public final class AccessControlService {
         requireNonNegative(equipment.getHealthBonus(), "health bonus");
         requireNonNegative(equipment.getMovementBonus(), "movement bonus");
         requireNonNegative(equipment.getUsageCount(), "usage count");
+    }
+
+    private void validateHeroLoadouts(List<PlayerHeroLoadout> loadouts) {
+        Set<String> heroIds = new HashSet<>();
+        for (PlayerHeroLoadout loadout : loadouts) {
+            Objects.requireNonNull(loadout, "hero loadout must not be null");
+            Hero hero = Objects.requireNonNull(
+                    loadout.getHero(), "loadout hero must not be null");
+            String heroId = requireText(hero.getHeroId(), "hero ID");
+            Hero storedHero = dataManager.getHeroById(heroId);
+            if (storedHero == null) {
+                throw new IllegalArgumentException(
+                        "hero ID does not exist: " + heroId);
+            }
+            if (storedHero != hero) {
+                throw new IllegalArgumentException(
+                        "hero loadout must reference the stored hero: " + heroId);
+            }
+            if (!heroIds.add(heroId)) {
+                throw new IllegalArgumentException(
+                        "duplicate hero ID: " + heroId);
+            }
+
+            Set<String> equipmentIds = new HashSet<>();
+            for (Equipment item : loadout.getEquipment()) {
+                Objects.requireNonNull(
+                        item, "loadout equipment must not be null");
+                String equipmentId = requireText(
+                        item.getEquipmentId(), "equipment ID");
+                Equipment storedItem =
+                        dataManager.getEquipmentById(equipmentId);
+                if (storedItem == null) {
+                    throw new IllegalArgumentException(
+                            "equipment ID does not exist: " + equipmentId);
+                }
+                if (storedItem != item) {
+                    throw new IllegalArgumentException(
+                            "hero loadout must reference stored equipment: "
+                                    + equipmentId);
+                }
+                if (!equipmentIds.add(equipmentId)) {
+                    throw new IllegalArgumentException(
+                            "duplicate equipment ID: " + equipmentId);
+                }
+                if (!hero.getCompatibleEquipmentIds().contains(equipmentId)) {
+                    throw new IllegalArgumentException(
+                            "equipment " + equipmentId
+                                    + " is not compatible with hero " + heroId);
+                }
+            }
+        }
+    }
+
+    private void validateExistingLoadoutsForHeroReplacement(
+            String heroId, Hero replacement) {
+        for (Player player : dataManager.getAllPlayers()) {
+            for (PlayerHeroLoadout loadout : player.getHeroLoadouts()) {
+                if (!heroId.equals(loadout.getHero().getHeroId())) {
+                    continue;
+                }
+                for (Equipment item : loadout.getEquipment()) {
+                    if (!replacement.getCompatibleEquipmentIds()
+                            .contains(item.getEquipmentId())) {
+                        throw new IllegalArgumentException(
+                                "replacement hero is not compatible with "
+                                        + item.getEquipmentId()
+                                        + " used by player "
+                                        + player.getPlayerId());
+                    }
+                }
+            }
+        }
+    }
+
+    private void replaceHeroReferences(String heroId, Hero replacement) {
+        for (Player player : dataManager.getAllPlayers()) {
+            List<PlayerHeroLoadout> loadouts = new ArrayList<>();
+            for (PlayerHeroLoadout loadout : player.getHeroLoadouts()) {
+                Hero hero = heroId.equals(loadout.getHero().getHeroId())
+                        ? replacement : loadout.getHero();
+                loadouts.add(new PlayerHeroLoadout(
+                        hero, loadout.getEquipment()));
+            }
+            player.setHeroLoadouts(loadouts);
+        }
+    }
+
+    private void replaceEquipmentReferences(
+            String equipmentId, Equipment replacement) {
+        for (Player player : dataManager.getAllPlayers()) {
+            List<PlayerHeroLoadout> loadouts = new ArrayList<>();
+            for (PlayerHeroLoadout loadout : player.getHeroLoadouts()) {
+                List<Equipment> items = new ArrayList<>();
+                for (Equipment item : loadout.getEquipment()) {
+                    items.add(equipmentId.equals(item.getEquipmentId())
+                            ? replacement : item);
+                }
+                loadouts.add(new PlayerHeroLoadout(
+                        loadout.getHero(), items));
+            }
+            player.setHeroLoadouts(loadouts);
+        }
+    }
+
+    private void validateMatchRecord(
+            MatchRecord match, String currentMatchId) {
+        Objects.requireNonNull(match, "match record must not be null");
+        requireText(match.getMatchId(), "match ID");
+        if (currentMatchId == null
+                && dataManager.getMatchRecordById(match.getMatchId()) != null) {
+            throw new IllegalArgumentException(
+                    "match ID already exists: " + match.getMatchId());
+        }
+        Objects.requireNonNull(match.getMatchDate(),
+                "match date must not be null");
+        String teamAId = requireText(match.getTeamAId(), "team A ID");
+        String teamBId = requireText(match.getTeamBId(), "team B ID");
+        if (teamAId.equals(teamBId)) {
+            throw new IllegalArgumentException("match teams must be different");
+        }
+        requireExistingTeam(teamAId);
+        requireExistingTeam(teamBId);
+        MatchResult result = Objects.requireNonNull(
+                match.getResult(), "match result must not be null");
+        boolean hasWinner = !isBlank(match.getWinnerTeamId());
+        if (result == MatchResult.WIN || result == MatchResult.LOSS) {
+            if (!hasWinner) {
+                throw new IllegalArgumentException(
+                        "completed match must specify a winner");
+            }
+        } else if (hasWinner) {
+            throw new IllegalArgumentException(
+                    "drawn or cancelled match must not specify a winner");
+        }
+        if (hasWinner
+                && !teamAId.equals(match.getWinnerTeamId())
+                && !teamBId.equals(match.getWinnerTeamId())) {
+            throw new IllegalArgumentException(
+                    "match winner must be a participating team");
+        }
+
+        Map<String, String> picks = match.getPlayerHeroPickIds();
+        Map<String, String> playerTeams = match.getPlayerTeamIds();
+        if (picks.isEmpty() && result == MatchResult.CANCELLED
+                && playerTeams.isEmpty()) {
+            return;
+        }
+        if (picks.isEmpty() || !picks.keySet().equals(playerTeams.keySet())) {
+            throw new IllegalArgumentException(
+                    "every match player must have both a hero and a team");
+        }
+        int teamACount = 0;
+        int teamBCount = 0;
+        for (Map.Entry<String, String> pick : picks.entrySet()) {
+            Player player = requireExistingPlayer(pick.getKey());
+            Hero hero = requireExistingHero(pick.getValue());
+            String historicalTeamId = playerTeams.get(pick.getKey());
+            if (teamAId.equals(historicalTeamId)) {
+                teamACount++;
+            } else if (teamBId.equals(historicalTeamId)) {
+                teamBCount++;
+            } else {
+                throw new IllegalArgumentException(
+                        "match player must belong to a participating team: "
+                                + player.getPlayerId());
+            }
+            MatchRecord existing = currentMatchId == null
+                    ? null : dataManager.getMatchRecordById(currentMatchId);
+            boolean preservedHistoricalTeam = existing != null
+                    && historicalTeamId.equals(
+                    existing.getPlayerTeamIds().get(player.getPlayerId()));
+            if (!historicalTeamId.equals(player.getTeamId())
+                    && !preservedHistoricalTeam) {
+                throw new IllegalArgumentException(
+                        "player is not currently assigned to match team: "
+                                + player.getPlayerId());
+            }
+            if (!player.getOwnedHeroIds().contains(hero.getHeroId())) {
+                throw new IllegalArgumentException(
+                        "player does not own selected hero: "
+                                + player.getPlayerId());
+            }
+        }
+        if (teamACount == 0 || teamACount != teamBCount) {
+            throw new IllegalArgumentException(
+                    "both match teams must have the same non-zero player count");
+        }
+    }
+
+    private void validatePlayerTeamChange(
+            Player existing, Player replacement) {
+        if (!Objects.equals(existing.getTeamId(), replacement.getTeamId())) {
+            ensurePlayerCanLeaveTeam(existing);
+        }
+    }
+
+    private void ensurePlayerCanLeaveTeam(Player player) {
+        if (isBlank(player.getTeamId())) {
+            return;
+        }
+        Team team = dataManager.getTeamById(player.getTeamId());
+        if (team != null
+                && team.getMemberPlayerIds().contains(player.getPlayerId())
+                && team.getMemberPlayerIds().size()
+                <= MINIMUM_PLAYERS_PER_TEAM) {
+            throw new IllegalArgumentException(
+                    "team " + team.getTeamId() + " must retain at least "
+                            + MINIMUM_PLAYERS_PER_TEAM + " players");
+        }
+    }
+
+    private void validatePlayersMovingToTeam(Team targetTeam) {
+        Map<String, Integer> leavingByTeam = new java.util.HashMap<>();
+        for (String playerId : targetTeam.getMemberPlayerIds()) {
+            Player player = dataManager.getPlayerById(playerId);
+            if (!isBlank(player.getTeamId())
+                    && !targetTeam.getTeamId().equals(player.getTeamId())) {
+                leavingByTeam.merge(player.getTeamId(), 1, Integer::sum);
+            }
+        }
+        for (Map.Entry<String, Integer> entry : leavingByTeam.entrySet()) {
+            Team source = dataManager.getTeamById(entry.getKey());
+            if (source != null
+                    && source.getMemberPlayerIds().size() - entry.getValue()
+                    < MINIMUM_PLAYERS_PER_TEAM) {
+                throw new IllegalArgumentException(
+                        "team " + source.getTeamId() + " must retain at least "
+                                + MINIMUM_PLAYERS_PER_TEAM + " players");
+            }
+        }
     }
 
     private void synchronizePlayerTeam(Player oldPlayer, Player newPlayer) {
@@ -340,6 +634,15 @@ public final class AccessControlService {
                     "equipment ID does not exist: " + equipmentId);
         }
         return equipment;
+    }
+
+    private MatchRecord requireExistingMatchRecord(String matchId) {
+        MatchRecord matchRecord = dataManager.getMatchRecordById(matchId);
+        if (matchRecord == null) {
+            throw new IllegalArgumentException(
+                    "match ID does not exist: " + matchId);
+        }
+        return matchRecord;
     }
 
     private void requireAdmin(Person actor) {

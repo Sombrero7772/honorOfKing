@@ -56,7 +56,7 @@ public final class RankingServiceTest {
             String playerId, int level, int matches, double winRate) {
         return new Player(playerId, playerId.toLowerCase(), "hash", playerId,
                 playerId, "", level, matches, 0, 0, winRate,
-                Collections.emptyList(), Collections.emptyList());
+                Collections.emptyList());
     }
 
     private static void check(boolean condition, String message) {

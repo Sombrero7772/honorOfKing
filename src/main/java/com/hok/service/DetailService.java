@@ -57,6 +57,11 @@ public final class DetailService {
     public String teamIdForPlayerMatch(MatchRecord match, Player player) {
         Objects.requireNonNull(match, "match must not be null");
         Objects.requireNonNull(player, "player must not be null");
+        String historicalTeamId =
+                match.getPlayerTeamIds().get(player.getPlayerId());
+        if (!isBlank(historicalTeamId)) {
+            return historicalTeamId;
+        }
         if (!isBlank(player.getTeamId())
                 && (player.getTeamId().equals(match.getTeamAId())
                 || player.getTeamId().equals(match.getTeamBId()))) {

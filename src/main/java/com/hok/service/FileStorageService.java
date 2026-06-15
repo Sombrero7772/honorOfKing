@@ -8,7 +8,9 @@ import com.hok.model.HeroType;
 import com.hok.model.MatchRecord;
 import com.hok.model.MatchResult;
 import com.hok.model.Player;
+import com.hok.model.PlayerHeroLoadout;
 import com.hok.model.Team;
+import com.hok.util.PasswordHasher;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 public final class FileStorageService {
     private static final String ADMINS_FILE = "admins.csv";
@@ -41,7 +44,7 @@ public final class FileStorageService {
     private static final String[] PLAYERS_HEADER = {
             "id", "username", "passwordHash", "displayName", "playerId",
             "teamId", "level", "totalMatches", "wins", "losses", "winRate",
-            "ownedHeroIds", "equippedItemIds"
+            "heroLoadouts"
     };
     private static final String[] TEAMS_HEADER = {
             "teamId", "name", "memberPlayerIds", "totalMatches",
@@ -57,7 +60,7 @@ public final class FileStorageService {
     };
     private static final String[] MATCHES_HEADER = {
             "matchId", "matchDate", "teamAId", "teamBId",
-            "winnerTeamId", "result", "playerHeroPickIds"
+            "winnerTeamId", "result", "playerHeroPickIds", "playerTeamIds"
     };
 
     private final Path dataDirectory;
@@ -77,6 +80,7 @@ public final class FileStorageService {
             loadTeams(data);
             loadPlayers(data);
             loadMatches(data);
+            data.refreshEquipmentUsageCounts();
             validateLoadedData(data);
             return data;
         } catch (StorageException exception) {
@@ -91,6 +95,7 @@ public final class FileStorageService {
 
     public void save(GameDataManager data) {
         Objects.requireNonNull(data, "data must not be null");
+        data.refreshEquipmentUsageCounts();
         try {
             validateLoadedData(data);
         } catch (StorageException exception) {
@@ -107,28 +112,54 @@ public final class FileStorageService {
         contents.put(EQUIPMENT_FILE, createEquipmentCsv(data));
         contents.put(MATCHES_FILE, createMatchesCsv(data));
 
-        List<Path> temporaryFiles = new ArrayList<>();
+        Path absoluteDirectory = dataDirectory.toAbsolutePath();
+        Path parent = absoluteDirectory.getParent();
+        if (parent == null) {
+            throw new StorageException(
+                    Reason.IO_ERROR, "unable to determine storage location");
+        }
+        Path stagingDirectory = null;
+        Path previousDirectory = null;
         try {
-            Files.createDirectories(dataDirectory);
+            Files.createDirectories(parent);
+            stagingDirectory = Files.createTempDirectory(
+                    parent, absoluteDirectory.getFileName() + "-staging-");
             for (Map.Entry<String, String> entry : contents.entrySet()) {
-                Path temporary = dataDirectory.resolve(entry.getKey() + ".tmp");
-                Files.write(temporary, entry.getValue().getBytes(StandardCharsets.UTF_8));
-                temporaryFiles.add(temporary);
+                Files.write(stagingDirectory.resolve(entry.getKey()),
+                        entry.getValue().getBytes(StandardCharsets.UTF_8));
             }
-            for (String fileName : contents.keySet()) {
-                replace(dataDirectory.resolve(fileName + ".tmp"),
-                        dataDirectory.resolve(fileName));
+
+            if (Files.exists(absoluteDirectory)) {
+                previousDirectory = parent.resolve(
+                        absoluteDirectory.getFileName() + "-previous-"
+                                + System.nanoTime());
+                replace(absoluteDirectory, previousDirectory);
+            }
+            try {
+                replace(stagingDirectory, absoluteDirectory);
+                stagingDirectory = null;
+            } catch (IOException exception) {
+                if (previousDirectory != null
+                        && !Files.exists(absoluteDirectory)) {
+                    replace(previousDirectory, absoluteDirectory);
+                    previousDirectory = null;
+                }
+                throw exception;
+            }
+            try {
+                deleteRecursively(previousDirectory);
+                previousDirectory = null;
+            } catch (IOException ignored) {
+                // Persisted data is already committed; cleanup can be retried.
             }
         } catch (IOException exception) {
             throw new StorageException(
-                    Reason.IO_ERROR, "unable to save data", exception);
+                Reason.IO_ERROR, "unable to save data", exception);
         } finally {
-            for (Path temporary : temporaryFiles) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException ignored) {
-                    // A failed cleanup does not replace the original save error.
-                }
+            try {
+                deleteRecursively(stagingDirectory);
+            } catch (IOException ignored) {
+                // Cleanup failure does not replace the original save result.
             }
         }
     }
@@ -216,8 +247,7 @@ public final class FileStorageService {
                         integer(row.get(8), "wins"),
                         integer(row.get(9), "losses"),
                         decimal(row.get(10), "win rate"),
-                        decodeList(row.get(11)),
-                        decodeList(row.get(12)));
+                        decodeLoadouts(row.get(11), data));
                 data.addPlayer(player.getPlayerId(), player);
             } catch (RuntimeException exception) {
                 throw rowError(PLAYERS_FILE, index + 2, exception);
@@ -300,7 +330,8 @@ public final class FileStorageService {
                         required(row.get(3), "team B id"),
                         row.get(4),
                         enumValue(MatchResult.class, row.get(5), "match result"),
-                        decodeMap(row.get(6)));
+                        decodeMap(row.get(6)),
+                        decodeMap(row.get(7)));
                 data.addMatchRecord(match);
             } catch (RuntimeException exception) {
                 throw rowError(MATCHES_FILE, index + 2, exception);
@@ -353,8 +384,8 @@ public final class FileStorageService {
                     player.getPlayerId(), player.getTeamId(),
                     number(player.getLevel()), number(player.getTotalMatches()),
                     number(player.getWins()), number(player.getLosses()),
-                    number(player.getWinRate()), encodeList(player.getOwnedHeroIds()),
-                    encodeList(player.getEquippedItemIds())));
+                    number(player.getWinRate()),
+                    encodeLoadouts(player.getHeroLoadouts())));
         }
         return createCsv(PLAYERS_HEADER, rows);
     }
@@ -398,7 +429,8 @@ public final class FileStorageService {
             rows.add(row(match.getMatchId(), match.getMatchDate().toString(),
                     match.getTeamAId(), match.getTeamBId(), match.getWinnerTeamId(),
                     match.getResult().name(),
-                    encodeMap(match.getPlayerHeroPickIds())));
+                    encodeMap(match.getPlayerHeroPickIds()),
+                    encodeMap(match.getPlayerTeamIds())));
         }
         return createCsv(MATCHES_HEADER, rows);
     }
@@ -523,6 +555,63 @@ public final class FileStorageService {
         return encoded.toString();
     }
 
+    private static String encodeLoadouts(List<PlayerHeroLoadout> loadouts) {
+        StringBuilder encoded = new StringBuilder();
+        for (PlayerHeroLoadout loadout : loadouts) {
+            if (encoded.length() > 0) {
+                encoded.append(';');
+            }
+            encoded.append(encode(loadout.getHero().getHeroId()))
+                    .append(':');
+            for (int index = 0; index < loadout.getEquipment().size(); index++) {
+                if (index > 0) {
+                    encoded.append(',');
+                }
+                encoded.append(encode(
+                        loadout.getEquipment().get(index).getEquipmentId()));
+            }
+        }
+        return encoded.toString();
+    }
+
+    private static List<PlayerHeroLoadout> decodeLoadouts(
+            String value, GameDataManager data) {
+        List<PlayerHeroLoadout> loadouts = new ArrayList<>();
+        if (value == null || value.isEmpty()) {
+            return loadouts;
+        }
+        for (String encodedLoadout : value.split(";", -1)) {
+            int separator = encodedLoadout.indexOf(':');
+            if (separator <= 0) {
+                throw new IllegalArgumentException(
+                        "invalid encoded hero loadout");
+            }
+            String heroId = decode(encodedLoadout.substring(0, separator));
+            Hero hero = data.getHeroById(heroId);
+            if (hero == null) {
+                throw new IllegalArgumentException(
+                        "unknown hero ID in player loadout: " + heroId);
+            }
+
+            List<Equipment> items = new ArrayList<>();
+            String encodedItems = encodedLoadout.substring(separator + 1);
+            if (!encodedItems.isEmpty()) {
+                for (String encodedItem : encodedItems.split(",", -1)) {
+                    String equipmentId = decode(encodedItem);
+                    Equipment item = data.getEquipmentById(equipmentId);
+                    if (item == null) {
+                        throw new IllegalArgumentException(
+                                "unknown equipment ID in player loadout: "
+                                        + equipmentId);
+                    }
+                    items.add(item);
+                }
+            }
+            loadouts.add(new PlayerHeroLoadout(hero, items));
+        }
+        return loadouts;
+    }
+
     private static Map<String, String> decodeMap(String value) {
         Map<String, String> decoded = new LinkedHashMap<>();
         if (value == null || value.isEmpty()) {
@@ -561,12 +650,15 @@ public final class FileStorageService {
         if (data.getAdminCount() == 0) {
             throw invalid("at least one administrator is required");
         }
+        if (data.getTeamCount() < 3) {
+            throw invalid("at least three teams are required");
+        }
 
         Set<String> usernames = new HashSet<>();
         for (Admin admin : data.getAllAdmins()) {
             required(admin.getId(), "admin id");
             unique(usernames, admin.getUsername(), "username");
-            required(admin.getPasswordHash(), "admin password hash");
+            validPasswordHash(admin.getPasswordHash(), "admin password hash");
             required(admin.getDisplayName(), "admin display name");
             required(admin.getAdminLevel(), "admin level");
         }
@@ -597,6 +689,10 @@ public final class FileStorageService {
         for (Team team : data.getAllTeams()) {
             required(team.getTeamId(), "team id");
             required(team.getName(), "team name");
+            if (team.getMemberPlayerIds().size() < 5) {
+                throw invalid("team must contain at least five players: "
+                        + team.getTeamId());
+            }
             matchTotals(team.getTotalMatches(), team.getWins(), team.getLosses());
             percentage(team.getWinRate(), "team win rate");
             references(team.getMemberPlayerIds(), "player", data::hasPlayer);
@@ -612,7 +708,7 @@ public final class FileStorageService {
             required(player.getId(), "person id");
             required(player.getPlayerId(), "player id");
             unique(usernames, player.getUsername(), "username");
-            required(player.getPasswordHash(), "player password hash");
+            validPasswordHash(player.getPasswordHash(), "player password hash");
             required(player.getDisplayName(), "player display name");
             matchTotals(player.getTotalMatches(), player.getWins(), player.getLosses());
             nonNegative(player.getLevel(), "level");
@@ -626,8 +722,7 @@ public final class FileStorageService {
                 throw invalid("player is missing from team member list: "
                         + player.getPlayerId());
             }
-            references(player.getOwnedHeroIds(), "hero", data::hasHero);
-            references(player.getEquippedItemIds(), "equipment", data::hasEquipment);
+            validatePlayerLoadouts(player, data);
         }
 
         Set<String> matchIds = new HashSet<>();
@@ -642,27 +737,60 @@ public final class FileStorageService {
                 throw invalid("match teams must be different");
             }
             Objects.requireNonNull(match.getResult(), "match result must not be null");
-            if (match.getResult() == MatchResult.WIN
+            if ((match.getResult() == MatchResult.WIN
+                    || match.getResult() == MatchResult.LOSS)
                     && isBlank(match.getWinnerTeamId())) {
                 throw invalid("winning match must specify a winner");
             }
-            if (match.getResult() == MatchResult.DRAW
+            if ((match.getResult() == MatchResult.DRAW
+                    || match.getResult() == MatchResult.CANCELLED)
                     && !isBlank(match.getWinnerTeamId())) {
-                throw invalid("drawn match must not specify a winner");
+                throw invalid(
+                        "drawn or cancelled match must not specify a winner");
             }
             if (!isBlank(match.getWinnerTeamId())
                     && !match.getWinnerTeamId().equals(match.getTeamAId())
                     && !match.getWinnerTeamId().equals(match.getTeamBId())) {
                 throw invalid("match winner must be one of the participating teams");
             }
-            for (Map.Entry<String, String> pick
-                    : match.getPlayerHeroPickIds().entrySet()) {
+            Map<String, String> picks = match.getPlayerHeroPickIds();
+            Map<String, String> playerTeams = match.getPlayerTeamIds();
+            if (picks.isEmpty() && match.getResult() == MatchResult.CANCELLED
+                    && playerTeams.isEmpty()) {
+                continue;
+            }
+            if (picks.isEmpty() || !picks.keySet().equals(playerTeams.keySet())) {
+                throw invalid(
+                        "every match player must have both a hero and a team");
+            }
+            int teamACount = 0;
+            int teamBCount = 0;
+            for (Map.Entry<String, String> pick : picks.entrySet()) {
                 if (!data.hasPlayer(pick.getKey())) {
                     throw invalid("match references unknown player: " + pick.getKey());
                 }
                 if (!data.hasHero(pick.getValue())) {
                     throw invalid("match references unknown hero: " + pick.getValue());
                 }
+                String historicalTeamId = playerTeams.get(pick.getKey());
+                if (match.getTeamAId().equals(historicalTeamId)) {
+                    teamACount++;
+                } else if (match.getTeamBId().equals(historicalTeamId)) {
+                    teamBCount++;
+                } else {
+                    throw invalid(
+                            "match player is assigned to a non-participating team: "
+                                    + pick.getKey());
+                }
+                if (!data.getPlayerById(pick.getKey()).getOwnedHeroIds()
+                        .contains(pick.getValue())) {
+                    throw invalid("match player does not own selected hero: "
+                            + pick.getKey());
+                }
+            }
+            if (teamACount == 0 || teamACount != teamBCount) {
+                throw invalid(
+                        "match teams must have equal non-zero player counts");
             }
         }
     }
@@ -690,6 +818,41 @@ public final class FileStorageService {
         }
     }
 
+    private static void validatePlayerLoadouts(
+            Player player, GameDataManager data) {
+        Set<String> heroIds = new HashSet<>();
+        for (PlayerHeroLoadout loadout : player.getHeroLoadouts()) {
+            Hero hero = Objects.requireNonNull(
+                    loadout.getHero(), "loadout hero must not be null");
+            String heroId = required(hero.getHeroId(), "hero id");
+            if (data.getHeroById(heroId) != hero) {
+                throw invalid("player loadout references an unknown hero: "
+                        + heroId);
+            }
+            if (!heroIds.add(heroId)) {
+                throw invalid("duplicate hero ID: " + heroId);
+            }
+
+            Set<String> equipmentIds = new HashSet<>();
+            for (Equipment item : loadout.getEquipment()) {
+                String equipmentId = required(
+                        item.getEquipmentId(), "equipment id");
+                if (data.getEquipmentById(equipmentId) != item) {
+                    throw invalid(
+                            "player loadout references unknown equipment: "
+                                    + equipmentId);
+                }
+                if (!equipmentIds.add(equipmentId)) {
+                    throw invalid("duplicate equipment ID: " + equipmentId);
+                }
+                if (!hero.getCompatibleEquipmentIds().contains(equipmentId)) {
+                    throw invalid("equipment " + equipmentId
+                            + " is not compatible with hero " + heroId);
+                }
+            }
+        }
+    }
+
     private static void unique(Set<String> values, String value, String name) {
         String normalized = required(value, name).toLowerCase(java.util.Locale.ROOT);
         if (!values.add(normalized)) {
@@ -707,6 +870,12 @@ public final class FileStorageService {
         if (Double.isNaN(value) || Double.isInfinite(value)
                 || value < 0.0 || value > 100.0) {
             throw invalid(name + " must be from 0 to 100");
+        }
+    }
+
+    private static void validPasswordHash(String value, String name) {
+        if (!PasswordHasher.isValidHash(value)) {
+            throw invalid(name + " is invalid");
         }
     }
 
@@ -781,6 +950,19 @@ public final class FileStorageService {
                     StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException exception) {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void deleteRecursively(Path path) throws IOException {
+        if (path == null || !Files.exists(path)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(path)) {
+            Path[] ordered = paths.sorted(java.util.Comparator.reverseOrder())
+                    .toArray(Path[]::new);
+            for (Path item : ordered) {
+                Files.deleteIfExists(item);
+            }
         }
     }
 

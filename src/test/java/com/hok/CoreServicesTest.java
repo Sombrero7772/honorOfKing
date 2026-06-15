@@ -66,6 +66,11 @@ public final class CoreServicesTest {
                 "equipment should match name");
         check(!dataManager.getHeroById("H002").matches(""),
                 "blank search should not match");
+        check(dataManager.getPlayerById("P001").getHeroLoadouts().size() == 3,
+                "default players should keep one loadout per owned hero");
+        check(dataManager.getPlayerById("P001").getHeroLoadouts().get(0)
+                        .getEquipment().size() == 2,
+                "each default hero loadout should keep its equipment");
     }
 
     private static void check(boolean condition, String message) {

@@ -122,26 +122,41 @@ public final class DataInitializer {
     }
 
     private static void addMatchRecords(GameDataManager dataManager) {
-        dataManager.addMatchRecord(new MatchRecord("M001", LocalDate.of(2026, 5, 1), "T001", "T002", "T001", MatchResult.WIN,
-                picks("P001", "H001", "P002", "H002", "P003", "H003", "P006", "H010", "P007", "H007", "P008", "H009")));
-        dataManager.addMatchRecord(new MatchRecord("M002", LocalDate.of(2026, 5, 3), "T002", "T003", "T002", MatchResult.WIN,
-                picks("P006", "H015", "P007", "H002", "P009", "H014", "P010", "H006", "P011", "H011", "P013", "H003")));
-        dataManager.addMatchRecord(new MatchRecord("M003", LocalDate.of(2026, 5, 5), "T001", "T003", "T003", MatchResult.WIN,
-                picks("P001", "H006", "P004", "H004", "P005", "H005", "P010", "H013", "P011", "H011", "P012", "H012")));
-        dataManager.addMatchRecord(new MatchRecord("M004", LocalDate.of(2026, 5, 8), "T001", "T002", "T001", MatchResult.WIN,
-                picks("P002", "H007", "P003", "H009", "P005", "H010", "P006", "H001", "P008", "H003", "P009", "H005")));
-        dataManager.addMatchRecord(new MatchRecord("M005", LocalDate.of(2026, 5, 10), "T002", "T003", "", MatchResult.DRAW,
-                picks("P006", "H010", "P007", "H007", "P008", "H003", "P010", "H008", "P012", "H014", "P013", "H009")));
-        dataManager.addMatchRecord(new MatchRecord("M006", LocalDate.of(2026, 5, 13), "T003", "T001", "T001", MatchResult.WIN,
-                picks("P010", "H006", "P011", "H004", "P013", "H003", "P001", "H001", "P002", "H002", "P004", "H011")));
-        dataManager.addMatchRecord(new MatchRecord("M007", LocalDate.of(2026, 5, 16), "T001", "T002", "T002", MatchResult.WIN,
-                picks("P001", "H013", "P003", "H003", "P005", "H012", "P006", "H015", "P007", "H002", "P009", "H014")));
-        dataManager.addMatchRecord(new MatchRecord("M008", LocalDate.of(2026, 5, 19), "T002", "T003", "T003", MatchResult.WIN,
-                picks("P006", "H001", "P008", "H009", "P009", "H005", "P010", "H013", "P011", "H011", "P012", "H012")));
-        dataManager.addMatchRecord(new MatchRecord("M009", LocalDate.of(2026, 5, 22), "T003", "T001", "T003", MatchResult.WIN,
-                picks("P010", "H008", "P011", "H004", "P013", "H009", "P001", "H006", "P002", "H007", "P003", "H003")));
-        dataManager.addMatchRecord(new MatchRecord("M010", LocalDate.of(2026, 5, 25), "T001", "T002", "T001", MatchResult.WIN,
-                picks("P001", "H001", "P004", "H011", "P005", "H005", "P006", "H010", "P007", "H007", "P008", "H003")));
+        addMatch(dataManager, "M001", LocalDate.of(2026, 5, 1), "T001", "T002", "T001", MatchResult.WIN,
+                picks("P001", "H001", "P002", "H002", "P003", "H003", "P006", "H010", "P007", "H007", "P008", "H009"));
+        addMatch(dataManager, "M002", LocalDate.of(2026, 5, 3), "T002", "T003", "T002", MatchResult.WIN,
+                picks("P006", "H015", "P007", "H002", "P009", "H014", "P010", "H006", "P011", "H011", "P013", "H003"));
+        addMatch(dataManager, "M003", LocalDate.of(2026, 5, 5), "T001", "T003", "T003", MatchResult.WIN,
+                picks("P001", "H006", "P004", "H004", "P005", "H005", "P010", "H013", "P011", "H011", "P012", "H012"));
+        addMatch(dataManager, "M004", LocalDate.of(2026, 5, 8), "T001", "T002", "T001", MatchResult.WIN,
+                picks("P002", "H007", "P003", "H009", "P005", "H010", "P006", "H001", "P008", "H003", "P009", "H005"));
+        addMatch(dataManager, "M005", LocalDate.of(2026, 5, 10), "T002", "T003", "", MatchResult.DRAW,
+                picks("P006", "H010", "P007", "H007", "P008", "H003", "P010", "H008", "P012", "H014", "P013", "H009"));
+        addMatch(dataManager, "M006", LocalDate.of(2026, 5, 13), "T003", "T001", "T001", MatchResult.WIN,
+                picks("P010", "H006", "P011", "H004", "P013", "H003", "P001", "H001", "P002", "H002", "P004", "H011"));
+        addMatch(dataManager, "M007", LocalDate.of(2026, 5, 16), "T001", "T002", "T002", MatchResult.WIN,
+                picks("P001", "H013", "P003", "H003", "P005", "H012", "P006", "H015", "P007", "H002", "P009", "H014"));
+        addMatch(dataManager, "M008", LocalDate.of(2026, 5, 19), "T002", "T003", "T003", MatchResult.WIN,
+                picks("P006", "H001", "P008", "H009", "P009", "H005", "P010", "H013", "P011", "H011", "P012", "H012"));
+        addMatch(dataManager, "M009", LocalDate.of(2026, 5, 22), "T003", "T001", "T003", MatchResult.WIN,
+                picks("P010", "H008", "P011", "H004", "P013", "H009", "P001", "H006", "P002", "H007", "P003", "H003"));
+        addMatch(dataManager, "M010", LocalDate.of(2026, 5, 25), "T001", "T002", "T001", MatchResult.WIN,
+                picks("P001", "H001", "P004", "H011", "P005", "H005", "P006", "H010", "P007", "H007", "P008", "H003"));
+        dataManager.refreshEquipmentUsageCounts();
+    }
+
+    private static void addMatch(
+            GameDataManager dataManager, String matchId, LocalDate date,
+            String teamAId, String teamBId, String winnerTeamId,
+            MatchResult result, Map<String, String> picks) {
+        Map<String, String> playerTeams = new LinkedHashMap<>();
+        for (String playerId : picks.keySet()) {
+            playerTeams.put(playerId,
+                    dataManager.getPlayerById(playerId).getTeamId());
+        }
+        dataManager.addMatchRecord(new MatchRecord(
+                matchId, date, teamAId, teamBId, winnerTeamId, result,
+                picks, playerTeams));
     }
 
     private static Player player(String playerId, String username, String displayName,

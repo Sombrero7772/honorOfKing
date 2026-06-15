@@ -17,6 +17,7 @@ public final class MainMenuTest {
         testRequirementDetailMenus();
         testAdminMenuFlow();
         testAdminDataManagement();
+        testAdminMatchManagement();
         testFailedLogin();
         System.out.println("MainMenuTest passed");
     }
@@ -66,6 +67,8 @@ public final class MainMenuTest {
                 "successful login should welcome the administrator");
         check(output.contains("=== Administrator Menu ==="),
                 "admin login should open the administrator menu");
+        check(output.contains("11. Manage match records"),
+                "administrator menu should expose match record management");
         check(!output.contains("View my profile"),
                 "the administrator menu should not show player-only options");
     }
@@ -105,7 +108,6 @@ public final class MainMenuTest {
                 "0",
                 "0",
                 "0",
-                "0",
                 "",
                 "0",
                 "0",
@@ -116,6 +118,40 @@ public final class MainMenuTest {
                 "administrator should see equipment management");
         check(output.contains("Equipment created."),
                 "administrator should create equipment through the menu");
+    }
+
+    private static void testAdminMatchManagement() {
+        String commands = String.join("\n",
+                "1",
+                "admin",
+                "admin123",
+                "11",
+                "1",
+                "M900",
+                "2026-06-15",
+                "T001",
+                "T002",
+                "1",
+                "T001",
+                "P001",
+                "H001",
+                "P006",
+                "H001",
+                "",
+                "3",
+                "M900",
+                "",
+                "0",
+                "0",
+                "0") + "\n";
+
+        String output = run(commands);
+        check(output.contains("=== Match Record Management ==="),
+                "administrator should see match record management");
+        check(output.contains("Match record created."),
+                "administrator should create match records through the menu");
+        check(output.contains("Match record deleted."),
+                "administrator should delete match records through the menu");
     }
 
     private static void testRequirementDetailMenus() {
@@ -143,10 +179,11 @@ public final class MainMenuTest {
                 "0") + "\n";
 
         String output = run(commands);
-        check(output.contains("Owned heroes:"),
-                "player details should include owned heroes");
-        check(output.contains("Equipped items:"),
-                "player details should include equipment");
+        check(output.contains("Owned heroes and equipment:"),
+                "player details should include hero loadouts");
+        check(output.contains(
+                        "Arthur (H001): Guardian Armor (E008)"),
+                "player details should display equipment for each hero");
         check(output.contains("Average level:"),
                 "team details should include average level");
         check(output.contains("Top player:"),

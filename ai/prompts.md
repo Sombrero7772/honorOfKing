@@ -882,3 +882,55 @@ was accurate.**
 - An initial verification exposed that assigning `H001` to `P014` changed an
   existing hero-owner fixture. The new player's valid loadout was adjusted to
   `H010`, preserving the fixture without changing display logic or its test.
+
+---
+
+## 20. Resolve Eight High-Priority Review Findings
+
+**Date/Time:** 2026-06-16 00:25:46
+**Agent Role:** Fix / Review / Test Agent
+**Tool:** Codex desktop coding agent with local Eclipse Temurin JDK 17.0.19
+**Related Commit:** Not committed yet
+
+### Actual Prompt
+
+> 这次，一次性集中解决8个高优先级问题
+
+### Task Context
+
+A full review identified eight release-blocking concerns: incomplete Git
+reproducibility for the player loadout implementation, missing match-record
+management, team-size constraints limited to default initialization, stale
+equipment usage statistics, incomplete match validation, incorrect historical
+results after player transfers, non-transactional multi-file persistence, and
+acceptance of malformed password hashes.
+
+### AI Response Summary
+
+- Completed the player loadout dependency set and kept
+  `PlayerHeroLoadout.java` in the required commit scope.
+- Added administrator create, update, and delete operations for match records
+  in the service, data manager, and console menu.
+- Enforced at least three teams and at least five players per team during
+  administrator changes and persistence validation.
+- Derived equipment usage counts from all player hero loadouts instead of
+  accepting manually entered counts.
+- Added persisted historical player-team assignments to each match.
+- Validated match teams, winners, balanced participants, player ownership of
+  selected heroes, and complete player-team mappings.
+- Replaced sequential CSV replacement with staging-directory creation and a
+  directory-level commit/restore workflow.
+- Prevented default-data overwrite when an existing storage backup fails.
+- Added strict PBKDF2 hash-format validation with bounded iteration counts.
+- Updated design notes and focused regression tests.
+
+### Verification Result
+
+- 36 Java source files compiled with `javac -Xlint:all`.
+- Compile errors: 0.
+- Compiler warnings: 0.
+- All 10 test classes passed.
+- Match-record management was exercised through both service and menu tests.
+- Historical team assignment, minimum team size, derived equipment usage,
+  malformed password hashes, and persistence round trips were covered.
+- No Git commit was created automatically.

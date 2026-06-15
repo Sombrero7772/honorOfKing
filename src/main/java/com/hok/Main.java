@@ -5,6 +5,7 @@ import com.hok.model.EquipmentType;
 import com.hok.model.Hero;
 import com.hok.model.HeroType;
 import com.hok.model.MatchRecord;
+import com.hok.model.MatchResult;
 import com.hok.model.Person;
 import com.hok.model.Player;
 import com.hok.model.PlayerHeroLoadout;
@@ -29,9 +30,13 @@ import java.io.InputStream;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class Main {
@@ -83,35 +88,44 @@ public final class Main {
             return loaded;
         } catch (StorageException exception) {
             GameDataManager defaults = DataInitializer.createDefaultData();
+            boolean storageReady = true;
             if (exception.getReason() == Reason.MISSING_DATA) {
                 if (fileStorageService.hasAnyStoredData()) {
                     output.println("Saved data is incomplete: "
                             + exception.getMessage());
-                    backupStoredData();
+                    storageReady = backupStoredData();
                 } else {
                     output.println(
                             "No complete saved data found. Using default data.");
                 }
             } else if (exception.getReason() == Reason.INVALID_DATA) {
                 output.println("Saved data is invalid: " + exception.getMessage());
-                backupStoredData();
+                storageReady = backupStoredData();
             } else {
                 output.println("Saved data could not be read: " + exception.getMessage());
+                storageReady = backupStoredData();
             }
-            saveDefaults(defaults);
+            if (storageReady) {
+                saveDefaults(defaults);
+            } else {
+                output.println(
+                        "Default data is running in memory; existing files were not overwritten.");
+            }
             return defaults;
         }
     }
 
-    private void backupStoredData() {
+    private boolean backupStoredData() {
         try {
             Path backup = fileStorageService.backupExistingData();
             if (backup != null) {
                 output.println("Existing stored data was backed up to "
                         + backup + ".");
             }
+            return true;
         } catch (StorageException exception) {
             output.println("Warning: " + exception.getMessage() + ".");
+            return false;
         }
     }
 
@@ -180,8 +194,9 @@ public final class Main {
             output.println("8. Manage teams");
             output.println("9. Manage heroes");
             output.println("10. Manage equipment");
+            output.println("11. Manage match records");
             output.println("0. Logout");
-            Integer choice = input.readIntInRange("Select: ", 0, 10);
+            Integer choice = input.readIntInRange("Select: ", 0, 11);
             if (choice == null || choice == 0) {
                 output.println("Logged out.");
                 return;
@@ -194,8 +209,10 @@ public final class Main {
                 showTeamManagementMenu(admin);
             } else if (choice == 9) {
                 showHeroManagementMenu(admin);
-            } else {
+            } else if (choice == 10) {
                 showEquipmentManagementMenu(admin);
+            } else {
+                showMatchManagementMenu(admin);
             }
         }
     }
@@ -470,9 +487,25 @@ public final class Main {
         int defense = requiredInt("Defense bonus: ", 0, Integer.MAX_VALUE);
         int health = requiredInt("Health bonus: ", 0, Integer.MAX_VALUE);
         int movement = requiredInt("Movement bonus: ", 0, Integer.MAX_VALUE);
-        int usage = requiredInt("Usage count: ", 0, Integer.MAX_VALUE);
         return new Equipment(equipmentId, name, type, attack, magic,
-                defense, health, movement, usage);
+                defense, health, movement, 0);
+    }
+
+    private void showMatchManagementMenu(Person admin) {
+        while (true) {
+            printManagementMenu("Match Record Management");
+            Integer choice = input.readIntInRange("Select: ", 0, 3);
+            if (choice == null || choice == 0) {
+                return;
+            }
+            if (choice == 1) {
+                runAction(() -> createMatchRecord(admin));
+            } else if (choice == 2) {
+                runAction(() -> updateMatchRecord(admin));
+            } else {
+                runAction(() -> deleteMatchRecord(admin));
+            }
+        }
     }
 
     private List<PlayerHeroLoadout> readHeroLoadouts() {
@@ -496,6 +529,71 @@ public final class Main {
         accessControlService.deleteEquipment(
                 admin, required("Equipment ID to delete: "));
         output.println("Equipment deleted.");
+    }
+
+    private void createMatchRecord(Person admin) {
+        MatchRecord matchRecord = readMatchRecord(null);
+        accessControlService.createMatchRecord(admin, matchRecord);
+        output.println("Match record created.");
+    }
+
+    private void updateMatchRecord(Person admin) {
+        String matchId = required("Match ID to update: ");
+        if (dataManager.getMatchRecordById(matchId) == null) {
+            throw new IllegalArgumentException(
+                    "match ID does not exist: " + matchId);
+        }
+        MatchRecord replacement = readMatchRecord(matchId);
+        accessControlService.updateMatchRecord(admin, matchId, replacement);
+        output.println("Match record updated.");
+    }
+
+    private void deleteMatchRecord(Person admin) {
+        accessControlService.deleteMatchRecord(
+                admin, required("Match ID to delete: "));
+        output.println("Match record deleted.");
+    }
+
+    private MatchRecord readMatchRecord(String existingId) {
+        String matchId =
+                existingId == null ? required("Match ID: ") : existingId;
+        LocalDate matchDate = requiredDate("Match date (yyyy-MM-dd): ");
+        String teamAId = required("Team A ID: ");
+        String teamBId = required("Team B ID: ");
+        requireTeam(teamAId);
+        requireTeam(teamBId);
+        MatchResult result = readEnum("Match result", MatchResult.values());
+        String winnerTeamId =
+                optional("Winner team ID (blank for draw/cancelled): ");
+
+        Map<String, String> picks = new LinkedHashMap<>();
+        Map<String, String> playerTeams = new LinkedHashMap<>();
+        readMatchTeamPlayers(teamAId, picks, playerTeams);
+        readMatchTeamPlayers(teamBId, picks, playerTeams);
+        return new MatchRecord(matchId, matchDate, teamAId, teamBId,
+                winnerTeamId, result, picks, playerTeams);
+    }
+
+    private void readMatchTeamPlayers(
+            String teamId, Map<String, String> picks,
+            Map<String, String> playerTeams) {
+        List<String> playerIds = csv(
+                "Player IDs for " + teamId + " (comma separated): ");
+        for (String playerId : playerIds) {
+            Player player = requirePlayer(playerId);
+            if (!teamId.equals(player.getTeamId())) {
+                throw new IllegalArgumentException(
+                        "player " + playerId + " is not in team " + teamId);
+            }
+            if (picks.containsKey(playerId)) {
+                throw new IllegalArgumentException(
+                        "duplicate match player: " + playerId);
+            }
+            String heroId = required("Hero ID for " + playerId + ": ");
+            requireHero(heroId);
+            picks.put(playerId, heroId);
+            playerTeams.put(playerId, teamId);
+        }
     }
 
     private void changeDisplayName(Player player) {
@@ -548,6 +646,16 @@ public final class Main {
             throw new InputEndedException();
         }
         return value;
+    }
+
+    private LocalDate requiredDate(String prompt) {
+        String value = required(prompt);
+        try {
+            return LocalDate.parse(value);
+        } catch (DateTimeParseException exception) {
+            throw new IllegalArgumentException(
+                    "date must use yyyy-MM-dd format", exception);
+        }
     }
 
     private List<String> csv(String prompt) {

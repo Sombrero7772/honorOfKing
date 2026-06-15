@@ -4,6 +4,7 @@ import com.hok.model.Equipment;
 import com.hok.model.Hero;
 import com.hok.model.MatchRecord;
 import com.hok.model.Player;
+import com.hok.model.PlayerHeroLoadout;
 import com.hok.model.Team;
 
 import java.util.ArrayList;
@@ -32,6 +33,20 @@ public final class DisplayService {
         List<String> descriptions = new ArrayList<>();
         for (String equipmentId : equipmentIds) {
             descriptions.add(displayEquipment(equipmentId));
+        }
+        return joinOrNone(descriptions);
+    }
+
+    public String describeHeroLoadouts(List<PlayerHeroLoadout> loadouts) {
+        List<String> descriptions = new ArrayList<>();
+        for (PlayerHeroLoadout loadout : loadouts) {
+            List<String> equipmentDescriptions = new ArrayList<>();
+            for (Equipment item : loadout.getEquipment()) {
+                equipmentDescriptions.add(displayEquipment(item));
+            }
+            Hero hero = loadout.getHero();
+            descriptions.add(hero.getName() + " (" + hero.getHeroId() + "): "
+                    + joinOrNone(equipmentDescriptions));
         }
         return joinOrNone(descriptions);
     }
@@ -111,6 +126,10 @@ public final class DisplayService {
         if (item == null) {
             return equipmentId;
         }
+        return item.getName() + " (" + item.getEquipmentId() + ")";
+    }
+
+    private static String displayEquipment(Equipment item) {
         return item.getName() + " (" + item.getEquipmentId() + ")";
     }
 
