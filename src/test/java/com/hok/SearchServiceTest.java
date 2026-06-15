@@ -33,6 +33,12 @@ public final class SearchServiceTest {
         check("M010".equals(searchService.findMatchesForTeam("T001").get(0)
                         .getMatchId()),
                 "team match history should be sorted by recent date");
+        check(searchService.findMatchesForPlayer("P001", 2).size() == 2,
+                "player match history should honor the requested limit");
+        check(searchService.findMatchesForTeam("T001", 100).size()
+                        == searchService.findMatchesForTeam("T001").size(),
+                "an oversized team limit should return all available matches");
+        expectIllegal(() -> searchService.findMatchesForPlayer("P001", 0));
         check(searchService.searchPlayers("missing").isEmpty(),
                 "unknown search should return an empty list");
         check(searchService.searchTeams(" ").isEmpty(),
@@ -47,5 +53,19 @@ public final class SearchServiceTest {
         if (!condition) {
             throw new AssertionError(message);
         }
+    }
+
+    private static void expectIllegal(Action action) {
+        try {
+            action.run();
+            throw new AssertionError("expected IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+    }
+
+    @FunctionalInterface
+    private interface Action {
+        void run();
     }
 }

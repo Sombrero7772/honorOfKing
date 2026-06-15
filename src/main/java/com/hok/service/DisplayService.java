@@ -85,6 +85,53 @@ public final class DisplayService {
         return joinOrNone(descriptions);
     }
 
+    public String describeHeroPickRates(
+            Map<String, Integer> heroPickCounts, int totalPicks) {
+        Objects.requireNonNull(
+                heroPickCounts, "hero pick counts must not be null");
+        if (heroPickCounts.isEmpty() || totalPicks <= 0) {
+            return "None";
+        }
+        List<Map.Entry<String, Integer>> picks =
+                new ArrayList<>(heroPickCounts.entrySet());
+        picks.sort(Comparator
+                .comparingInt((Map.Entry<String, Integer> entry) ->
+                        entry.getValue())
+                .reversed()
+                .thenComparing(Map.Entry::getKey,
+                        String.CASE_INSENSITIVE_ORDER));
+        int[] rateTenths = new int[picks.size()];
+        double[] remainders = new double[picks.size()];
+        int allocatedTenths = 0;
+        List<Integer> allocationOrder = new ArrayList<>();
+        for (int index = 0; index < picks.size(); index++) {
+            double exactTenths =
+                    picks.get(index).getValue() * 1000.0 / totalPicks;
+            rateTenths[index] = (int) Math.floor(exactTenths);
+            remainders[index] = exactTenths - rateTenths[index];
+            allocatedTenths += rateTenths[index];
+            allocationOrder.add(index);
+        }
+        allocationOrder.sort(Comparator
+                .comparingDouble((Integer index) -> remainders[index])
+                .reversed()
+                .thenComparing(index -> picks.get(index).getKey(),
+                        String.CASE_INSENSITIVE_ORDER));
+        int remainingTenths = 1000 - allocatedTenths;
+        for (int index = 0; index < remainingTenths; index++) {
+            rateTenths[allocationOrder.get(index)]++;
+        }
+
+        List<String> descriptions = new ArrayList<>();
+        for (int index = 0; index < picks.size(); index++) {
+            Map.Entry<String, Integer> pick = picks.get(index);
+            descriptions.add(String.format("%s: %d (%.1f%%)",
+                    displayHero(pick.getKey()), pick.getValue(),
+                    rateTenths[index] / 10.0));
+        }
+        return String.join(", ", descriptions);
+    }
+
     public String displayTeam(String teamId) {
         if (isBlank(teamId)) {
             return "None";

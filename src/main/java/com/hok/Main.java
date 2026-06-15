@@ -11,6 +11,7 @@ import com.hok.model.Team;
 import com.hok.service.AccessControlService;
 import com.hok.service.AuthenticationService;
 import com.hok.service.DetailService;
+import com.hok.service.DetailService.MatchHistorySummary;
 import com.hok.service.DisplayService;
 import com.hok.service.FileStorageService;
 import com.hok.service.FileStorageService.Reason;
@@ -603,24 +604,31 @@ public final class Main {
         if (choice == null || choice == 0) {
             return;
         }
+        Integer limit = input.readIntInRange(
+                "Number of top players: ", 1, Integer.MAX_VALUE);
+        if (limit == null) {
+            return;
+        }
 
         List<RankedPlayer> rankings;
         switch (choice) {
             case 1:
-                rankings = rankingService.rankPlayersByWinRate();
+                rankings = rankingService.rankPlayersByWinRate(limit);
                 break;
             case 2:
-                rankings = rankingService.rankPlayersByLevel();
+                rankings = rankingService.rankPlayersByLevel(limit);
                 break;
             case 3:
-                rankings = rankingService.rankPlayersByMatchCount();
+                rankings = rankingService.rankPlayersByMatchCount(limit);
                 break;
             case 4:
-                rankings = rankingService.rankPlayersByCustomScore();
+                rankings = rankingService.rankPlayersByCustomScore(limit);
                 break;
             default:
                 throw new IllegalArgumentException("unsupported ranking choice: " + choice);
         }
+        output.printf("Top %d player%s:%n", rankings.size(),
+                rankings.size() == 1 ? "" : "s");
         printRankings(rankings);
         input.pause();
     }
@@ -654,17 +662,26 @@ public final class Main {
             output.println("No player found.");
             return;
         }
-        List<MatchRecord> matches =
+        List<MatchRecord> allMatches =
                 searchService.findMatchesForPlayer(player.getPlayerId());
-        if (matches.isEmpty()) {
+        if (allMatches.isEmpty()) {
             output.println("No matches found.");
             return;
         }
-        output.printf("Recent matches for %s (%s):%n",
-                player.getDisplayName(), player.getPlayerId());
+        Integer limit = input.readIntInRange(
+                "Number of recent matches: ", 1, Integer.MAX_VALUE);
+        if (limit == null) {
+            return;
+        }
+        List<MatchRecord> matches = searchService.findMatchesForPlayer(
+                player.getPlayerId(), limit);
+        output.printf("Recent %d matches for %s (%s):%n",
+                matches.size(), player.getDisplayName(), player.getPlayerId());
         for (MatchRecord match : matches) {
             printMatchForPlayer(match, player);
         }
+        printMatchSummary(
+                detailService.summarizePlayerMatches(player, matches));
     }
 
     private void showTeamMatchHistory() {
@@ -677,16 +694,38 @@ public final class Main {
             output.println("No team found.");
             return;
         }
-        List<MatchRecord> matches = searchService.findMatchesForTeam(team.getTeamId());
-        if (matches.isEmpty()) {
+        List<MatchRecord> allMatches =
+                searchService.findMatchesForTeam(team.getTeamId());
+        if (allMatches.isEmpty()) {
             output.println("No matches found.");
             return;
         }
-        output.printf("Recent matches for %s (%s):%n",
-                team.getName(), team.getTeamId());
+        Integer limit = input.readIntInRange(
+                "Number of recent matches: ", 1, Integer.MAX_VALUE);
+        if (limit == null) {
+            return;
+        }
+        List<MatchRecord> matches =
+                searchService.findMatchesForTeam(team.getTeamId(), limit);
+        output.printf("Recent %d matches for %s (%s):%n",
+                matches.size(), team.getName(), team.getTeamId());
         for (MatchRecord match : matches) {
             printMatchForTeam(match, team);
         }
+        printMatchSummary(
+                detailService.summarizeTeamMatches(team.getTeamId(), matches));
+    }
+
+    private void printMatchSummary(MatchHistorySummary summary) {
+        output.printf(
+                "Summary | Matches: %d | Wins: %d | Losses: %d | Draws: %d | Cancelled: %d | Win rate: %.1f%%%n",
+                summary.getTotalMatches(), summary.getWins(),
+                summary.getLosses(), summary.getDraws(),
+                summary.getCancelled(), summary.getWinRate());
+        output.println("Hero pick rates: "
+                + displayService.describeHeroPickRates(
+                        summary.getHeroPickCounts(),
+                        summary.getTotalHeroPicks()));
     }
 
     private void printRankings(List<RankedPlayer> rankings) {

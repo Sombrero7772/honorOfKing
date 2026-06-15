@@ -63,6 +63,10 @@ public class SearchService {
         return Collections.unmodifiableList(matches);
     }
 
+    public List<MatchRecord> findMatchesForPlayer(String playerId, int limit) {
+        return limitMatches(findMatchesForPlayer(playerId), limit);
+    }
+
     public List<MatchRecord> findMatchesForTeam(String teamId) {
         if (isBlank(teamId)) {
             return Collections.emptyList();
@@ -77,6 +81,10 @@ public class SearchService {
         }
         sortMatchesByDate(matches);
         return Collections.unmodifiableList(matches);
+    }
+
+    public List<MatchRecord> findMatchesForTeam(String teamId, int limit) {
+        return limitMatches(findMatchesForTeam(teamId), limit);
     }
 
     private static <T extends Searchable> List<T> findMatches(
@@ -100,6 +108,16 @@ public class SearchService {
                 .reversed()
                 .thenComparing(MatchRecord::getMatchId,
                         Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+    }
+
+    private static List<MatchRecord> limitMatches(
+            List<MatchRecord> matches, int limit) {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("limit must be positive");
+        }
+        int resultSize = Math.min(limit, matches.size());
+        return Collections.unmodifiableList(
+                new ArrayList<>(matches.subList(0, resultSize)));
     }
 
     private static boolean isBlank(String value) {

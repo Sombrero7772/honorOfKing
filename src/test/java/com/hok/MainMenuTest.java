@@ -32,6 +32,7 @@ public final class MainMenuTest {
                 "",
                 "4",
                 "1",
+                "5",
                 "",
                 "7",
                 "",
@@ -47,6 +48,8 @@ public final class MainMenuTest {
                 "player search should display the matching player");
         check(output.contains("Rank | Player | Score"),
                 "leaderboard selection should display rankings");
+        check(output.contains("Top 5 players:"),
+                "leaderboard should honor the requested top-player count");
         check(output.contains("Logged out."),
                 "zero should log out");
         check(output.contains("Goodbye."),
@@ -174,6 +177,7 @@ public final class MainMenuTest {
                 "6",
                 "1",
                 "P001",
+                "3",
                 "",
                 "0",
                 "0") + "\n";
@@ -194,10 +198,14 @@ public final class MainMenuTest {
                 "hero details should include owning players");
         check(output.contains("Rank | Equipment | Type | Usage count"),
                 "equipment usage ranking should be available");
-        check(output.contains("Recent matches for SkyBlade (P001):"),
+        check(output.contains("Recent 3 matches for SkyBlade (P001):"),
                 "player match history should be available");
         check(output.contains("Hero picks:"),
                 "match history should display hero picks");
+        check(output.contains("Summary | Matches: 3"),
+                "match history should summarize the selected recent matches");
+        check(output.contains("Hero pick rates:"),
+                "match history should display hero pick rates");
     }
 
     private static String run(String commands) {

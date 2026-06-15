@@ -29,6 +29,11 @@ public final class RankingServiceTest {
         check("P007".equals(rankingService.rankPlayersByCustomScore()
                         .get(0).getPlayer().getPlayerId()),
                 "P007 should lead the custom-score ranking");
+        check(rankingService.rankPlayersByWinRate(5).size() == 5,
+                "win-rate ranking should honor the requested limit");
+        check(rankingService.rankPlayersByLevel(100).size() == 15,
+                "an oversized ranking limit should return all players");
+        expectIllegal(() -> rankingService.rankPlayersByMatchCount(0));
 
         GameDataManager tiedData = new GameDataManager();
         tiedData.addPlayer("P101", createPlayer("P101", 20, 10, 50.0));
@@ -43,6 +48,12 @@ public final class RankingServiceTest {
                 "equal scores should share a rank");
         check(tiedRanking.get(2).getRank() == 3,
                 "ranking should continue after the tied positions");
+        List<RankedPlayer> limitedTiedRanking =
+                new RankingService(tiedData).rankPlayersByLevel(2);
+        check(limitedTiedRanking.size() == 2
+                        && limitedTiedRanking.get(0).getRank() == 1
+                        && limitedTiedRanking.get(1).getRank() == 1,
+                "limiting rankings should preserve tied rank numbers");
 
         double customScore = RankingService.calculateCustomScore(
                 createPlayer("P104", 20, 10, 50.0));
@@ -63,5 +74,19 @@ public final class RankingServiceTest {
         if (!condition) {
             throw new AssertionError(message);
         }
+    }
+
+    private static void expectIllegal(Action action) {
+        try {
+            action.run();
+            throw new AssertionError("expected IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+    }
+
+    @FunctionalInterface
+    private interface Action {
+        void run();
     }
 }

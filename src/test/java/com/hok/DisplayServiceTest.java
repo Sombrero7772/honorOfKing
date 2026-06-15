@@ -7,6 +7,8 @@ import com.hok.service.GameDataManager;
 import com.hok.util.DataInitializer;
 
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class DisplayServiceTest {
     private DisplayServiceTest() {
@@ -55,6 +57,23 @@ public final class DisplayServiceTest {
                 "match picks should be sorted by player ID");
         check(picks.contains("SkyBlade (P001) -> Arthur (H001)"),
                 "match picks should resolve player and hero names");
+
+        Map<String, Integer> pickCounts = new LinkedHashMap<>();
+        pickCounts.put("H001", 2);
+        pickCounts.put("H002", 1);
+        String pickRates =
+                displayService.describeHeroPickRates(pickCounts, 3);
+        check(pickRates.contains("Arthur (H001): 2 (66.7%)"),
+                "hero pick rates should include counts and percentages");
+        check(pickRates.contains("Angela (H002): 1 (33.3%)"),
+                "hero pick rates should resolve hero labels");
+        pickCounts.clear();
+        pickCounts.put("H001", 1);
+        pickCounts.put("H002", 1);
+        pickCounts.put("H003", 1);
+        pickRates = displayService.describeHeroPickRates(pickCounts, 3);
+        check(pickRates.contains("33.4%"),
+                "displayed pick rates should absorb rounding to total 100%");
 
         System.out.println("DisplayServiceTest passed");
     }

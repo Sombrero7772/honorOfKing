@@ -25,16 +25,32 @@ public class RankingService {
         return rankPlayers(Player::getWinRate);
     }
 
+    public List<RankedPlayer> rankPlayersByWinRate(int limit) {
+        return limitRankings(rankPlayersByWinRate(), limit);
+    }
+
     public List<RankedPlayer> rankPlayersByLevel() {
         return rankPlayers(player -> player.getLevel());
+    }
+
+    public List<RankedPlayer> rankPlayersByLevel(int limit) {
+        return limitRankings(rankPlayersByLevel(), limit);
     }
 
     public List<RankedPlayer> rankPlayersByMatchCount() {
         return rankPlayers(player -> player.getTotalMatches());
     }
 
+    public List<RankedPlayer> rankPlayersByMatchCount(int limit) {
+        return limitRankings(rankPlayersByMatchCount(), limit);
+    }
+
     public List<RankedPlayer> rankPlayersByCustomScore() {
         return rankPlayers(RankingService::calculateCustomScore);
+    }
+
+    public List<RankedPlayer> rankPlayersByCustomScore(int limit) {
+        return limitRankings(rankPlayersByCustomScore(), limit);
     }
 
     /**
@@ -73,6 +89,16 @@ public class RankingService {
             previousRank = rank;
         }
         return Collections.unmodifiableList(rankings);
+    }
+
+    private static List<RankedPlayer> limitRankings(
+            List<RankedPlayer> rankings, int limit) {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("limit must be positive");
+        }
+        int resultSize = Math.min(limit, rankings.size());
+        return Collections.unmodifiableList(
+                new ArrayList<>(rankings.subList(0, resultSize)));
     }
 
     private static final class PlayerScore {

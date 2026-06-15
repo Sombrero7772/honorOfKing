@@ -4,7 +4,9 @@ import com.hok.model.MatchRecord;
 import com.hok.model.Player;
 import com.hok.model.Team;
 import com.hok.service.DetailService;
+import com.hok.service.DetailService.MatchHistorySummary;
 import com.hok.service.GameDataManager;
+import com.hok.service.SearchService;
 import com.hok.util.DataInitializer;
 
 public final class DetailServiceTest {
@@ -34,6 +36,27 @@ public final class DetailServiceTest {
                 "winner team should see a win result");
         check("LOSS".equals(detailService.resultForTeam(match, "T002")),
                 "non-winner team should see a loss result");
+
+        SearchService searchService = new SearchService(data);
+        MatchHistorySummary playerSummary =
+                detailService.summarizePlayerMatches(
+                        player, searchService.findMatchesForPlayer("P001", 3));
+        check(playerSummary.getTotalMatches() == 3,
+                "player summary should use only the selected recent matches");
+        check(playerSummary.getWins() + playerSummary.getLosses()
+                        + playerSummary.getDraws()
+                        + playerSummary.getCancelled() == 3,
+                "every selected match should contribute one result");
+        check(playerSummary.getTotalHeroPicks() == 3,
+                "player summary should count one hero pick per match");
+
+        MatchHistorySummary teamSummary =
+                detailService.summarizeTeamMatches(
+                        "T001", searchService.findMatchesForTeam("T001", 2));
+        check(teamSummary.getTotalMatches() == 2,
+                "team summary should use only the selected recent matches");
+        check(teamSummary.getTotalHeroPicks() > 0,
+                "team summary should count its players' hero picks");
 
         System.out.println("DetailServiceTest passed");
     }
