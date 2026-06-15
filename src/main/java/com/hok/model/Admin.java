@@ -15,7 +15,4 @@ public class Admin extends Person {
         return adminLevel;
     }
 
-    public void setAdminLevel(String adminLevel) {
-        this.adminLevel = adminLevel;
-    }
 }

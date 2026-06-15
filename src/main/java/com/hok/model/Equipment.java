@@ -34,64 +34,32 @@ public class Equipment implements Searchable {
         return equipmentId;
     }
 
-    public void setEquipmentId(String equipmentId) {
-        this.equipmentId = equipmentId;
-    }
-
     public String getName() {
         return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
     }
 
     public EquipmentType getType() {
         return type;
     }
 
-    public void setType(EquipmentType type) {
-        this.type = type;
-    }
-
     public int getAttackBonus() {
         return attackBonus;
-    }
-
-    public void setAttackBonus(int attackBonus) {
-        this.attackBonus = attackBonus;
     }
 
     public int getMagicBonus() {
         return magicBonus;
     }
 
-    public void setMagicBonus(int magicBonus) {
-        this.magicBonus = magicBonus;
-    }
-
     public int getDefenseBonus() {
         return defenseBonus;
-    }
-
-    public void setDefenseBonus(int defenseBonus) {
-        this.defenseBonus = defenseBonus;
     }
 
     public int getHealthBonus() {
         return healthBonus;
     }
 
-    public void setHealthBonus(int healthBonus) {
-        this.healthBonus = healthBonus;
-    }
-
     public int getMovementBonus() {
         return movementBonus;
-    }
-
-    public void setMovementBonus(int movementBonus) {
-        this.movementBonus = movementBonus;
     }
 
     public int getUsageCount() {

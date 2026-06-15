@@ -36,63 +36,35 @@ public class Hero implements Searchable {
         return heroId;
     }
 
-    public void setHeroId(String heroId) {
-        this.heroId = heroId;
-    }
-
     public String getName() {
         return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
     }
 
     public HeroType getType() {
         return type;
     }
 
-    public void setType(HeroType type) {
-        this.type = type;
-    }
-
     public int getHealth() {
         return health;
-    }
-
-    public void setHealth(int health) {
-        this.health = health;
     }
 
     public int getAttack() {
         return attack;
     }
 
-    public void setAttack(int attack) {
-        this.attack = attack;
-    }
-
     public int getDefense() {
         return defense;
-    }
-
-    public void setDefense(int defense) {
-        this.defense = defense;
     }
 
     public int getDifficulty() {
         return difficulty;
     }
 
-    public void setDifficulty(int difficulty) {
-        this.difficulty = difficulty;
-    }
-
     public List<String> getCompatibleEquipmentIds() {
         return Collections.unmodifiableList(compatibleEquipmentIds);
     }
 
-    public void setCompatibleEquipmentIds(List<String> compatibleEquipmentIds) {
+    private void setCompatibleEquipmentIds(List<String> compatibleEquipmentIds) {
         if (compatibleEquipmentIds == null) {
             this.compatibleEquipmentIds = new ArrayList<>();
         } else {

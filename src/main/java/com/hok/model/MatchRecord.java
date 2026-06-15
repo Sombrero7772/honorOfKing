@@ -45,55 +45,31 @@ public class MatchRecord {
         return matchId;
     }
 
-    public void setMatchId(String matchId) {
-        this.matchId = matchId;
-    }
-
     public LocalDate getMatchDate() {
         return matchDate;
-    }
-
-    public void setMatchDate(LocalDate matchDate) {
-        this.matchDate = matchDate;
     }
 
     public String getTeamAId() {
         return teamAId;
     }
 
-    public void setTeamAId(String teamAId) {
-        this.teamAId = teamAId;
-    }
-
     public String getTeamBId() {
         return teamBId;
-    }
-
-    public void setTeamBId(String teamBId) {
-        this.teamBId = teamBId;
     }
 
     public String getWinnerTeamId() {
         return winnerTeamId;
     }
 
-    public void setWinnerTeamId(String winnerTeamId) {
-        this.winnerTeamId = winnerTeamId;
-    }
-
     public MatchResult getResult() {
         return result;
-    }
-
-    public void setResult(MatchResult result) {
-        this.result = result;
     }
 
     public Map<String, String> getPlayerHeroPickIds() {
         return Collections.unmodifiableMap(playerHeroPickIds);
     }
 
-    public void setPlayerHeroPickIds(Map<String, String> playerHeroPickIds) {
+    private void setPlayerHeroPickIds(Map<String, String> playerHeroPickIds) {
         if (playerHeroPickIds == null) {
             this.playerHeroPickIds = new LinkedHashMap<>();
         } else {
@@ -105,7 +81,7 @@ public class MatchRecord {
         return Collections.unmodifiableMap(playerTeamIds);
     }
 
-    public void setPlayerTeamIds(Map<String, String> playerTeamIds) {
+    private void setPlayerTeamIds(Map<String, String> playerTeamIds) {
         if (playerTeamIds == null) {
             this.playerTeamIds = new LinkedHashMap<>();
         } else {

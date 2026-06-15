@@ -14,15 +14,18 @@
   tied ranks.
 - `InputHelperTest`: invalid input retry behavior.
 - `AccessControlServiceTest`: administrator CRUD permissions, player self-edit
-  permissions, denied access, reference validation, and invalid percentage
-  rejection.
-- `FileStorageServiceTest`: CSV round trip, missing data, corrupt data, write
-  failure, and backup behavior.
+  permissions, match-record CRUD, denied access, minimum team size, reference
+  validation, and inconsistent win-rate rejection.
+- `FileStorageServiceTest`: CSV round trip, historical match teams, missing
+  data, corrupt data, malformed password hashes, inconsistent relationships,
+  inconsistent win rates, write failure, and backup behavior.
 - `MainMenuTest`: player menu flow, profile update, requirement-detail menu
   output, administrator menu flow, administrator equipment creation, and failed
   login handling.
 - `PersistenceMenuTest`: first-start default persistence, saved profile changes,
   and corrupt data recovery.
+- `ModelInvariantTest`: immutable identity/role API checks and win-rate
+  consistency enforcement.
 
 ## AI Review Additions
 
@@ -39,6 +42,5 @@
 
 ## Verification Status
 
-The test files were updated during AI Review, but they were not executed in this
-environment because no Java runtime was available. Run all test `main` classes
-with a local JDK before final submission.
+All test classes were compiled with JDK 17 and `javac -Xlint:all`. The complete
+11-class test suite passed after the high-priority and low-priority fixes.

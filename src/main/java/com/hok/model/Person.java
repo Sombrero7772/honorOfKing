@@ -22,16 +22,8 @@ public abstract class Person {
         return id;
     }
 
-    public void setId(String id) {
-        this.id = id;
-    }
-
     public String getUsername() {
         return username;
-    }
-
-    public void setUsername(String username) {
-        this.username = username;
     }
 
     public String getPasswordHash() {
@@ -54,7 +46,4 @@ public abstract class Person {
         return role;
     }
 
-    public void setRole(Role role) {
-        this.role = role;
-    }
 }

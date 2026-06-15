@@ -19,6 +19,16 @@ editing, and password changes.
   descriptions for lists, hero owners, and match picks.
 - `AccessControlService` enforces edit permissions and validates administrator
   data changes.
+- `AdminDataInput` owns administrator console parsing and entity construction,
+  keeping `Main` focused on navigation and workflow coordination.
+
+## Model Invariants
+
+- Identity fields and roles are assigned during construction and do not expose
+  public mutation methods.
+- Player and team win rates must equal wins divided by total matches.
+- Cross-entity changes are performed through `AccessControlService`, which
+  maintains team membership, loadout references, and minimum data constraints.
 
 ## Detail Output
 

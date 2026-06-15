@@ -695,6 +695,8 @@ public final class FileStorageService {
             }
             matchTotals(team.getTotalMatches(), team.getWins(), team.getLosses());
             percentage(team.getWinRate(), "team win rate");
+            consistentRate(team.getWins(), team.getTotalMatches(),
+                    team.getWinRate(), "team win rate");
             references(team.getMemberPlayerIds(), "player", data::hasPlayer);
             for (String playerId : team.getMemberPlayerIds()) {
                 Player player = data.getPlayerById(playerId);
@@ -713,6 +715,8 @@ public final class FileStorageService {
             matchTotals(player.getTotalMatches(), player.getWins(), player.getLosses());
             nonNegative(player.getLevel(), "level");
             percentage(player.getWinRate(), "player win rate");
+            consistentRate(player.getWins(), player.getTotalMatches(),
+                    player.getWinRate(), "player win rate");
             if (!isBlank(player.getTeamId()) && !data.hasTeam(player.getTeamId())) {
                 throw invalid("unknown team ID: " + player.getTeamId());
             }
@@ -870,6 +874,16 @@ public final class FileStorageService {
         if (Double.isNaN(value) || Double.isInfinite(value)
                 || value < 0.0 || value > 100.0) {
             throw invalid(name + " must be from 0 to 100");
+        }
+    }
+
+    private static void consistentRate(
+            int wins, int totalMatches, double value, String name) {
+        double expected = totalMatches == 0
+                ? 0.0
+                : Math.round((wins * 1000.0) / totalMatches) / 10.0;
+        if (Double.compare(expected, value) != 0) {
+            throw invalid(name + " is inconsistent with match totals");
         }
     }
 

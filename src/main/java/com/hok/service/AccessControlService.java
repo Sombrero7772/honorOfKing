@@ -239,6 +239,8 @@ public final class AccessControlService {
                     "wins and losses must not exceed total matches");
         }
         requirePercentage(player.getWinRate(), "win rate");
+        requireConsistentRate(player.getWins(), player.getTotalMatches(),
+                player.getWinRate(), "player win rate");
         ensureUniqueUsername(player.getUsername(), currentPlayerId);
 
         if (!isBlank(player.getTeamId()) && !dataManager.hasTeam(player.getTeamId())) {
@@ -278,6 +280,8 @@ public final class AccessControlService {
                     "wins and losses must not exceed total matches");
         }
         requirePercentage(team.getWinRate(), "win rate");
+        requireConsistentRate(team.getWins(), team.getTotalMatches(),
+                team.getWinRate(), "team win rate");
         validateReferences(team.getMemberPlayerIds(), "player",
                 dataManager::hasPlayer);
     }
@@ -702,6 +706,17 @@ public final class AccessControlService {
         if (Double.isNaN(value) || Double.isInfinite(value)
                 || value < 0.0 || value > 100.0) {
             throw new IllegalArgumentException(name + " must be from 0 to 100");
+        }
+    }
+
+    private static void requireConsistentRate(
+            int wins, int totalMatches, double value, String name) {
+        double expected = totalMatches == 0
+                ? 0.0
+                : Math.round((wins * 1000.0) / totalMatches) / 10.0;
+        if (Double.compare(expected, value) != 0) {
+            throw new IllegalArgumentException(
+                    name + " must equal wins divided by total matches");
         }
     }
 

@@ -34,16 +34,8 @@ public class Team implements Searchable {
         return teamId;
     }
 
-    public void setTeamId(String teamId) {
-        this.teamId = teamId;
-    }
-
     public String getName() {
         return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
     }
 
     public List<String> getMemberPlayerIds() {
@@ -62,32 +54,16 @@ public class Team implements Searchable {
         return totalMatches;
     }
 
-    public void setTotalMatches(int totalMatches) {
-        this.totalMatches = totalMatches;
-    }
-
     public int getWins() {
         return wins;
-    }
-
-    public void setWins(int wins) {
-        this.wins = wins;
     }
 
     public int getLosses() {
         return losses;
     }
 
-    public void setLosses(int losses) {
-        this.losses = losses;
-    }
-
     public double getWinRate() {
         return winRate;
-    }
-
-    public void setWinRate(double winRate) {
-        this.winRate = winRate;
     }
 
     @Override

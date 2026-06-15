@@ -120,6 +120,18 @@ public final class FileStorageServiceTest {
         smallTeam.getTeamById("T001").setMemberPlayerIds(
                 java.util.Arrays.asList("P001", "P002", "P003", "P004"));
         expectSaveReason(storage, smallTeam, Reason.INVALID_DATA);
+
+        GameDataManager inconsistentRate = DataInitializer.createDefaultData();
+        inconsistentRate.getPlayerById("P001").setDisplayName("Bad Rate");
+        com.hok.model.Player source =
+                inconsistentRate.getPlayerById("P001");
+        inconsistentRate.updatePlayer("P001", new com.hok.model.Player(
+                source.getId(), source.getUsername(), source.getPasswordHash(),
+                source.getDisplayName(), source.getPlayerId(),
+                source.getTeamId(), source.getLevel(),
+                source.getTotalMatches(), source.getWins(),
+                source.getLosses(), 1.0, source.getHeroLoadouts()));
+        expectSaveReason(storage, inconsistentRate, Reason.INVALID_DATA);
     }
 
     private static void testBackup() throws IOException {

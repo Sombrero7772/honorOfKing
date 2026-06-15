@@ -934,3 +934,51 @@ acceptance of malformed password hashes.
 - Historical team assignment, minimum team size, derived equipment usage,
   malformed password hashes, and persistence round trips were covered.
 - No Git commit was created automatically.
+
+---
+
+## 21. Resolve Five Low-Priority Review Findings
+
+**Date/Time:** 2026-06-16 00:50:25
+**Agent Role:** Refactor / Test / Documentation Agent
+**Tool:** Codex desktop coding agent with local Eclipse Temurin JDK 17.0.19
+**Related Commit:** Not committed yet
+
+### Actual Prompt
+
+> 接着解决5个低优先级问题
+
+### Task Context
+
+The remaining review findings concerned overly mutable model APIs,
+independently editable win-rate values, excessive administrator input logic in
+`Main`, missing invariant tests, and incomplete delivery files plus generated
+workspace artifacts.
+
+### AI Response Summary
+
+- Removed unused public setters for identity, role, statistics, hero,
+  equipment, and match-record structure fields.
+- Retained only mutation methods required by controlled workflows, such as
+  display-name, password, team membership, loadouts, and derived usage counts.
+- Added consistent win-rate validation for players and teams in both
+  `AccessControlService` and `FileStorageService`.
+- Extracted administrator parsing and entity construction from `Main` into
+  `AdminDataInput`, reducing `Main` from 1020 to 801 lines.
+- Added `ModelInvariantTest` and expanded persistence and permission tests.
+- Created a Java 17 `pom.xml` and a complete README with build, run, account,
+  data-directory, and test instructions.
+- Updated design and test documentation.
+- Removed the accidental `tatus` file and empty placeholder files.
+- Ignored generated verification and Maven build directories.
+
+### Verification Result
+
+- 38 Java source files compiled with `javac -Xlint:all`.
+- Compile errors: 0.
+- Compiler warnings: 0.
+- All 11 test classes passed.
+- `pom.xml` was parsed successfully as XML.
+- Maven was not installed in the current environment, so `mvn package` could
+  not be executed.
+- No Git commit was created automatically.

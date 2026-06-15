@@ -9,7 +9,6 @@ import com.hok.model.MatchRecord;
 import com.hok.model.MatchResult;
 import com.hok.model.Player;
 import com.hok.model.PlayerHeroLoadout;
-import com.hok.model.Role;
 import com.hok.model.Team;
 import com.hok.service.AccessControlService;
 import com.hok.service.GameDataManager;
@@ -172,8 +171,10 @@ public final class AccessControlServiceTest {
                 "E900", "Denied", EquipmentType.ATTACK,
                 1, 0, 0, 0, 0, 0)));
 
-        player.setRole(Role.ADMIN);
-        expectSecurity(() -> access.createEquipment(player, new Equipment(
+        Admin unregisteredAdmin = new Admin(
+                "A999", "fake-admin", PasswordHasher.hash("fakepass"),
+                "Forged Admin", "SUPER");
+        expectSecurity(() -> access.createEquipment(unregisteredAdmin, new Equipment(
                 "E901", "Forged Admin", EquipmentType.ATTACK,
                 1, 0, 0, 0, 0, 0)));
 
@@ -200,6 +201,11 @@ public final class AccessControlServiceTest {
         expectIllegal(() -> access.createTeam(admin, new Team(
                 "T901", "Too Small", Collections.singletonList("P001"),
                 0, 0, 0, 0.0)));
+
+        expectIllegal(() -> access.createPlayer(admin, new Player(
+                "P902", "player902", PasswordHasher.hash("secret902"),
+                "Bad Rate", "P902", "", 1, 10, 5, 5, 40.0,
+                Collections.emptyList())));
 
         Player existing = data.getPlayerById("P001");
         expectIllegal(() -> access.updatePlayer(admin, "P001", new Player(
