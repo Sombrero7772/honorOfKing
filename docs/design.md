@@ -1,5 +1,181 @@
 # Design Notes
 
+## UML Class Diagram
+
+```mermaid
+classDiagram
+    class Searchable {
+        <<interface>>
+        +matches(keyword) boolean
+    }
+
+    class Person {
+        <<abstract>>
+        -id String
+        -username String
+        -passwordHash String
+        -displayName String
+        -role Role
+    }
+
+    class Admin {
+        -adminCode String
+    }
+
+    class Player {
+        -playerId String
+        -teamId String
+        -level int
+        -totalMatches int
+        -wins int
+        -losses int
+        -winRate double
+        -heroLoadouts List~PlayerHeroLoadout~
+    }
+
+    class PlayerHeroLoadout {
+        -hero Hero
+        -equipment List~Equipment~
+    }
+
+    class Team {
+        -teamId String
+        -name String
+        -memberPlayerIds List~String~
+        -totalMatches int
+        -wins int
+        -losses int
+        -winRate double
+    }
+
+    class Hero {
+        -heroId String
+        -name String
+        -type HeroType
+        -health int
+        -attack int
+        -defense int
+        -difficulty int
+        -compatibleEquipmentIds List~String~
+    }
+
+    class Equipment {
+        -equipmentId String
+        -name String
+        -type EquipmentType
+        -attackBonus int
+        -magicBonus int
+        -defenseBonus int
+        -healthBonus int
+        -movementBonus int
+        -usageCount int
+    }
+
+    class MatchRecord {
+        -matchId String
+        -matchDate LocalDate
+        -teamAId String
+        -teamBId String
+        -winnerTeamId String
+        -result MatchResult
+        -playerHeroPickIds Map~String,String~
+        -playerTeamIds Map~String,String~
+    }
+
+    class GameDataManager {
+        -admins Map~String,Admin~
+        -players Map~String,Player~
+        -teams Map~String,Team~
+        -heroes Map~String,Hero~
+        -equipment Map~String,Equipment~
+        -matchRecords Map~String,MatchRecord~
+    }
+
+    class AuthenticationService
+    class SearchService
+    class RankingService
+    class DetailService
+    class DisplayService
+    class AccessControlService
+    class FileStorageService
+
+    class Role {
+        <<enumeration>>
+        ADMIN
+        PLAYER
+    }
+
+    class HeroType {
+        <<enumeration>>
+        TANK
+        WARRIOR
+        ASSASSIN
+        MAGE
+        MARKSMAN
+        SUPPORT
+    }
+
+    class EquipmentType {
+        <<enumeration>>
+        ATTACK
+        MAGIC
+        DEFENSE
+        MOVEMENT
+        JUNGLE
+        SUPPORT
+    }
+
+    class MatchResult {
+        <<enumeration>>
+        WIN
+        LOSS
+        DRAW
+        CANCELLED
+    }
+
+    Person <|-- Admin
+    Person <|-- Player
+    Searchable <|.. Player
+    Searchable <|.. Team
+    Searchable <|.. Hero
+    Searchable <|.. Equipment
+
+    Person --> Role
+    Player "1" *-- "0..*" PlayerHeroLoadout
+    PlayerHeroLoadout "1" --> "1" Hero
+    PlayerHeroLoadout "1" o-- "0..*" Equipment
+    Team "1" o-- "5..*" Player : member IDs
+    Hero "1" --> "0..*" Equipment : compatible IDs
+    MatchRecord "1" --> "2" Team : team IDs
+    MatchRecord "1" --> "0..*" Player : player-team map
+    MatchRecord "1" --> "0..*" Hero : hero picks
+    Hero --> HeroType
+    Equipment --> EquipmentType
+    MatchRecord --> MatchResult
+
+    GameDataManager "1" *-- "0..*" Admin
+    GameDataManager "1" *-- "0..*" Player
+    GameDataManager "1" *-- "0..*" Team
+    GameDataManager "1" *-- "0..*" Hero
+    GameDataManager "1" *-- "0..*" Equipment
+    GameDataManager "1" *-- "0..*" MatchRecord
+
+    AuthenticationService --> GameDataManager
+    SearchService --> GameDataManager
+    RankingService --> GameDataManager
+    DetailService --> GameDataManager
+    DisplayService --> GameDataManager
+    AccessControlService --> GameDataManager
+    FileStorageService --> GameDataManager
+```
+
+The diagram uses composition where the application owns the lifecycle of stored
+domain objects through `GameDataManager`. It uses aggregation or labelled
+reference relationships where the persisted data stores IDs while services
+resolve those IDs into objects for display and validation. The
+`PlayerHeroLoadout` class is the key association object that connects one
+player's owned hero to that hero's equipment list.
+
 ## Menu Coverage
 
 The console has common options for player search, team search, hero search,
