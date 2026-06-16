@@ -198,6 +198,75 @@ editing, and password changes.
 - `AdminDataInput` owns administrator console parsing and entity construction,
   keeping `Main` focused on navigation and workflow coordination.
 
+## Service Boundaries
+
+The application keeps the console, service, model, and persistence concerns
+separate.
+
+| Layer | Main Classes | Responsibility |
+| --- | --- | --- |
+| Console workflow | `Main`, `InputHelper`, `AdminDataInput` | Read user choices, call services, and print results. |
+| Domain model | `Person`, `Player`, `Admin`, `Team`, `Hero`, `Equipment`, `MatchRecord`, `PlayerHeroLoadout` | Store business data and protect basic object invariants. |
+| Query services | `SearchService`, `RankingService`, `DetailService`, `DisplayService` | Search records, calculate rankings and summaries, resolve IDs, and prepare readable output. |
+| Mutation services | `AccessControlService` | Enforce permissions and validate cross-entity changes before data is changed. |
+| Persistence | `FileStorageService` | Save and load CSV data, validate stored data, and recover from corrupt or incomplete files. |
+| Data registry | `GameDataManager` | Hold all in-memory collections and provide controlled lookup and replacement operations. |
+
+`Main` deliberately does not edit collections directly. Any create, update, or
+delete operation goes through `AccessControlService`, while lookup and display
+logic goes through the query services. This keeps permission checks and
+relationship validation out of the menu code.
+
+## Domain Relationships
+
+### Person, Admin, and Player
+
+`Person` is the abstract parent for authenticated users. `Admin` and `Player`
+inherit shared identity, username, password hash, display name, and role
+fields. The role is assigned by construction and is not publicly mutable, so a
+normal player cannot become an administrator by changing a field.
+
+### Player, Hero, and Equipment
+
+`Player` owns a list of `PlayerHeroLoadout` objects. Each loadout stores one
+`Hero` and the `Equipment` list assigned to that hero for that player. This is
+more precise than a single shared equipment list on `Player`, because it can
+answer both questions required by the specification: which heroes the player
+owns, and which equipment belongs to each hero.
+
+### Team and Player
+
+`Team` stores member player IDs rather than embedding mutable `Player` objects.
+`GameDataManager`, `DetailService`, and `DisplayService` resolve these IDs when
+the application needs member details. This design avoids duplicated player
+state and keeps team membership changes centralized in `AccessControlService`.
+The service also enforces the requirement that each team must contain at least
+five valid players.
+
+### Hero and Equipment
+
+`Hero` stores compatible equipment IDs, and `PlayerHeroLoadout` stores the
+actual equipment objects selected for a player's hero. This separates global
+compatibility data from a player's selected loadout. Equipment usage counts are
+derived from all player loadouts instead of being manually edited, which avoids
+stale ranking data.
+
+### MatchRecord Relationships
+
+`MatchRecord` stores team IDs, player-to-hero picks, and player-to-team
+assignments for the match. The historical player-team map is necessary because
+a player may transfer teams later. Without that map, old match results could be
+displayed from the player's current team instead of the team used at match
+time.
+
+### Persistence Relationship Choice
+
+The object model uses references where they improve runtime behavior, such as
+`PlayerHeroLoadout` containing a `Hero` and equipment list. CSV persistence uses
+IDs for most cross-file relationships because IDs are stable, easy to validate,
+and avoid recursive serialization problems. `FileStorageService` validates
+those IDs during load and rebuilds the runtime relationships.
+
 ## Model Invariants
 
 - Identity fields and roles are assigned during construction and do not expose
