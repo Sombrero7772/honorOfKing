@@ -300,3 +300,63 @@ as CSV files. Data is validated before loading and before saving. All files are
 written to a staging directory and committed with one directory swap. Corrupt
 or incomplete saved data is backed up before default data is restored, and a
 failed backup prevents the existing files from being overwritten.
+
+## Requirement Traceability
+
+| Requirement Area | Design Coverage |
+| --- | --- |
+| Core classes | `Person`, `Player`, `Admin`, `Hero`, `Equipment`, `Team`, and `MatchRecord` are explicit domain classes. |
+| Inheritance | `Player` and `Admin` extend abstract `Person`. |
+| Encapsulation | Identity, role, and structural fields avoid public setters; changes go through constructors or services. |
+| Interface | `Searchable` provides shared search behavior for player, team, hero, and equipment models. |
+| Polymorphism | Common menu and service logic can work through `Person` and `Searchable` abstractions. |
+| Collections | `ArrayList`, `Map`, and unmodifiable collection views store and expose domain data. |
+| Exception handling | Input, permission, validation, and storage failures are handled with controlled messages or domain exceptions. |
+| File I/O | `FileStorageService` saves and loads CSV files with validation, backup, and recovery behavior. |
+| Enums | `Role`, `HeroType`, `EquipmentType`, and `MatchResult` constrain fixed value sets. |
+| Player query | `Main`, `SearchService`, and `DisplayService` show player team, level, win rate, heroes, and hero equipment. |
+| Team query | `DetailService` and `DisplayService` provide members, average level, match count, win rate, and top player. |
+| Hero query | Hero details include type, base stats, compatible equipment, and owning players. |
+| Equipment statistics | Equipment usage is derived from player loadouts and ranked with tied-rank behavior. |
+| Match history | Player and team histories support recent-N filtering, result details, win/loss summary, and hero pick rates. |
+| Leaderboard | Rankings support win rate, level, match count, custom score, tied ranks, and configurable Top X output. |
+| Authentication | `AuthenticationService` verifies PBKDF2 password hashes for admins and players. |
+| Authorization | `AccessControlService` enforces administrator-only data management and player self-service boundaries. |
+| Data requirements | Default data contains at least three teams, 15 players, 15 heroes, 20 equipment items, and 10 match records. |
+
+## Architecture Risks and Controls
+
+### ID-Based Relationships
+
+Some persisted relationships use IDs rather than embedded objects. This keeps
+CSV storage simple and avoids duplicated mutable state, but it creates a risk
+of dangling references. The control is centralized validation in
+`AccessControlService` and `FileStorageService`, plus display resolution through
+`DisplayService`.
+
+### Console Class Size
+
+`Main` still coordinates many workflows because this is a console application.
+The main risk is mixed navigation and output logic. The control is that parsing
+for administrator entity creation was extracted into `AdminDataInput`, and
+calculation/display responsibilities are handled by service classes.
+
+### Persistence Failures
+
+Multi-file CSV persistence can fail between files if each file is replaced one
+at a time. The current design writes to a staging directory first and then
+commits the directory change, while backing up invalid stored data before
+restoring defaults.
+
+### Ranking and Statistic Accuracy
+
+Leaderboard and match statistics depend on derived values. The design avoids
+manual editing of derived equipment usage and recalculates rankings and match
+summaries from stored player loadouts and match records. Tests cover tied
+ranking, Top X limits, recent-N history, summary counts, and hero pick rates.
+
+### Permission Boundary
+
+Menu hiding alone is not treated as security. Administrator mutations and
+player self-service changes are checked in `AccessControlService`, so a direct
+service call still has to pass role and ownership checks.
