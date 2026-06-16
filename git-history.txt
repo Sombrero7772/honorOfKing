@@ -1,0 +1,28 @@
+﻿* a0bc741 (HEAD -> Fix) [Docs] finalize AI evidence plan and persistence extra credit
+* b619a31 [AI-Architect] complete architecture requirement traceability
+* d9dfd21 [AI-Architect] document service boundaries and domain relationships
+* 5d4cf43 [AI-Architect] add final UML class diagram
+* de94c67 [AI-Implementation] complete match history and configurable leaderboard
+* 7739837 [Human] prioritize defects found during manual debugging
+* aa63a9f [Human] record manual debugging results
+* b6e844d [Human] plan manual debugging scenarios
+* c670fba [Test] document complete system test cases
+* bc706bb [AI-Refactor] improve code quality and validation
+* 5648b9c [Fix] resolve high-priority review findings
+* bbdc322 [Fix] ensure minimum players for each team
+* 3f5447a [Fix] add per-hero equipment loadouts for players
+* 415b55c (AI-Refactor) [AI-Refactor] Extract display formatting
+* f03fb5e [AI-Refactor] Extract detail calculations
+* 04b9a86 (codex/ai-review) [AI-Review] Complete review stage
+* 36679b9 (filestorage) [AI-Implementation] Add file storage and data recovery
+* 666346f (permission) [AI-Implementation] Add role-based permissions and data management
+* 34a4287 (menu) [AI-Implementation] Add console menu flow
+* 5228f42 (service) [AI-Implementation] Add player ranking service
+* 1717f23 [AI-Implementation] Add player team and hero search service
+* d4d992b [AI-Implementation] Add password hashing and authentication
+* 4a9e329 [AI-Implementation] Complete searchable model matching
+* d9c467f (data) [AI-Implementation] Add defult sample data and model accessors
+* 09abda0 [AI-Inplemention] Add data containers designed by human
+* 9ddb6f5 (model, master) [AI-Implementation] Add model fields and enums
+* 9f71a0f [Human] Add class skeletons4
+* bb145a1 [Docs] The draft of the plan

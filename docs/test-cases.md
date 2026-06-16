@@ -83,15 +83,22 @@
 - **Status:** Pass
 - **Bug Found:** None.
 
-### TC-08 - Recent Match Ordering
+### TC-08 - Recent N Match History and Statistics
 
-- **Function:** Return player and team match histories in descending date order.
-- **Input:** Player `P001` and team `T001`.
-- **Expected Result:** The most recent result in both histories is match `M010`.
-- **Actual Result:** `SearchServiceTest` returned `M010` first for both queries.
+- **Function:** Return limited recent match histories and summarize the selected
+  matches.
+- **Input:** Player `P001`, team `T001`, and recent-match limits such as `2`,
+  `3`, and `100`.
+- **Expected Result:** Histories are sorted by descending date, limited to the
+  requested count, and oversized limits return all available matches. The menu
+  also displays win/loss summary and hero pick rates.
+- **Actual Result:** `SearchServiceTest` confirmed ordering and limits;
+  `DetailServiceTest` confirmed summary counts and hero pick totals;
+  `DisplayServiceTest` confirmed pick-rate formatting; `MainMenuTest`
+  confirmed menu output.
 - **Status:** Pass
-- **Bug Found:** None. The menu still displays every returned match instead of
-  allowing the user to select a value for N.
+- **Bug Found:** None. This fixes the manual debugging finding that the original
+  menu displayed all matches without statistics.
 
 ### TC-09 - Administrator Equipment CRUD
 
@@ -175,16 +182,34 @@
 - **Status:** Pass
 - **Bug Found:** None.
 
+### TC-16 - Configurable Top X Leaderboard
+
+- **Function:** Limit player leaderboard output to a user-specified Top X count
+  while preserving tied-rank behavior.
+- **Input:** Ranking mode `Win rate` with X = `5`; service-level checks for
+  oversized and invalid limits.
+- **Expected Result:** The menu displays only the requested number of ranked
+  players, oversized limits return all available players, invalid limits are
+  rejected, and tied ranks keep their original rank numbers.
+- **Actual Result:** `RankingServiceTest` confirmed valid, oversized, invalid,
+  and tied-rank limit behavior; `MainMenuTest` confirmed `Top 5 players:`
+  appears in menu output.
+- **Status:** Pass
+- **Bug Found:** None. This fixes the manual debugging finding that the original
+  leaderboard always displayed all players.
+
 ## Automated Test Class Index
 
 - `CoreServicesTest`: password hashing, authentication, searchable models, and
   player hero loadouts.
-- `SearchServiceTest`: entity search, equipment usage ranking, and match-history
-  ordering.
-- `DetailServiceTest`: team averages, top player, opponents, and match results.
+- `SearchServiceTest`: entity search, equipment usage ranking, match-history
+  ordering, and recent-N limits.
+- `DetailServiceTest`: team averages, top player, opponents, match results, and
+  match-history summaries.
 - `DisplayServiceTest`: readable labels, fallbacks, hero owners, loadouts, and
-  match picks.
-- `RankingServiceTest`: four ranking modes, tied ranks, and custom score.
+  match picks, and hero pick-rate formatting.
+- `RankingServiceTest`: four ranking modes, Top X limits, tied ranks, and
+  custom score.
 - `InputHelperTest`: invalid console input and retry behavior.
 - `AccessControlServiceTest`: permissions, CRUD, references, team size, and
   statistical validation.
@@ -198,7 +223,7 @@
 
 ## Verification Summary
 
-- Verification date: June 16, 2026
+- Verification date: June 17, 2026
 - Compilation result: Pass, with no compiler errors or warnings
 - Automated test result: Pass, 11 of 11 test classes
 - Test failures: None
